@@ -25,9 +25,14 @@ Page({
     return api.request('/api/courses/' + this.data.id).then((res) => {
       const chapters = (res.chapters || []).map((ch) => ({
         chapter: ch.chapter,
-        items: ch.items.map((kp) => Object.assign({}, kp, {
-          stars: '★'.repeat(Math.min(5, kp.importance || 3)),
-        })),
+        items: ch.items.map((kp) => {
+          const m = kp.mastery;
+          return Object.assign({}, kp, {
+            stars: '★'.repeat(Math.min(5, kp.importance || 3)),
+            masteryClass: m === null || m === undefined ? '' : (m >= 80 ? 'ok' : (m >= 50 ? 'warn' : 'err')),
+            masteryText: m === null || m === undefined ? '未练习' : '掌握 ' + m + '%',
+          });
+        }),
       }));
       this.setData({
         course: res.course,

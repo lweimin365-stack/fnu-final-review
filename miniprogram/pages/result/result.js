@@ -1,7 +1,10 @@
 const api = require('../../utils/api.js');
 
 Page({
-  data: { ready: false, attempt: {}, paper: {}, questions: [], wrongCount: 0, rate: 0, pass: false, practice: true },
+  data: {
+    ready: false, attempt: {}, paper: {}, questions: [], wrongCount: 0, rate: 0,
+    pass: false, practice: true, metricLabel: '', metricValue: '', minutesText: '0',
+  },
 
   onLoad(q) {
     this.attemptId = Number(q.attempt_id || 0);
@@ -18,10 +21,12 @@ Page({
         const opts = (q.options || []).slice().sort((x, y) => String(x.key).localeCompare(String(y.key)));
         return {
           id: q.id,
+          seq: q.seq,
           stem: q.stem,
           type: q.type,
           got: q.got_score,
           fullScore: q.full_score,
+          scoreText: (q.got_score || 0) + '/' + q.full_score + ' 分',
           correct: full,
           myAnswer: q.user_answer || '未作答',
           answerText: q.type === 'judge' ? (q.answer === 'T' ? '正确' : '错误') : q.answer,
@@ -34,6 +39,7 @@ Page({
           })),
         };
       });
+      const practice = Number(p.pass_score || 0) <= 0;
       this.setData({
         ready: true,
         attempt: a,
@@ -41,8 +47,11 @@ Page({
         questions: questions,
         wrongCount: res.wrong_count || 0,
         rate: Math.round((Number(a.score || 0) / total) * 1000) / 10,
-        practice: Number(p.pass_score || 0) <= 0,
+        practice: practice,
         pass: Number(p.pass_score || 0) > 0 && Number(a.score || 0) >= Number(p.pass_score || 0),
+        metricLabel: practice ? '题目数' : '及格线',
+        metricValue: practice ? (questions.length + ' 题') : (p.pass_score + ' 分'),
+        minutesText: String(a.time_used ? Math.round(a.time_used / 60) : 0),
       });
       wx.setNavigationBarTitle({ title: '成绩与解析' });
     });

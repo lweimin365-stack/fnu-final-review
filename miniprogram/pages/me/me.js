@@ -2,11 +2,11 @@ const api = require('../../utils/api.js');
 const app = getApp();
 
 Page({
-  data: { user: {}, stats: { courses: 0, mistakes: 0, mastery: 0 } },
+  data: { user: {}, avatarText: '同', stats: { courses: 0, mistakes: 0, mastery: 0 } },
 
   onShow() {
     const user = app.globalData.user || wx.getStorageSync('user') || {};
-    this.setData({ user: user });
+    this.setData({ user: user, avatarText: (user.name || '同').slice(0, 1) });
     api.request('/api/home').then((res) => {
       const courses = res.courses || [];
       this.setData({

@@ -16,6 +16,11 @@ Page({
     submitting: false,
     multiChecked: [],
     doneFlags: [],
+    sheet: [],
+    posText: '',
+    qTypeText: '',
+    prevDisabled: true,
+    nextDisabled: false,
   },
 
   onLoad(q) {
@@ -51,11 +56,23 @@ Page({
     const answer = this.answers[q.id] || '';
     const opts = (q.options || []).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)));
     const doneFlags = this.data.questions.map((x) => (this.answers[x.id] || '').trim() !== '');
+    const sheet = this.data.questions.map((x, i) => ({
+      idx: i,
+      no: i + 1,
+      done: doneFlags[i],
+      cur: i === idx,
+    }));
+    const typeNames = { single: '单选', multiple: '多选', judge: '判断', fill: '填空', short: '简答' };
     this.setData({
       index: idx,
       q: q,
       answer: answer,
+      posText: (idx + 1) + '/' + this.data.questions.length,
+      prevDisabled: idx === 0,
+      nextDisabled: idx === this.data.questions.length - 1,
+      qTypeText: (typeNames[q.type] || '题目') + ' · ' + q.score + ' 分',
       doneFlags: doneFlags,
+      sheet: sheet,
       pickList: opts.map((o) => Object.assign({}, o, {
         picked: q.type === 'multiple' ? answer.indexOf(o.key) >= 0 : answer === o.key,
       })),

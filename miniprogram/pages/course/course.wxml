@@ -61,9 +61,7 @@
             <view class="hint">{{kp.summary}}</view>
           </view>
           <view style="text-align:right">
-            <view class="badge {{kp.mastery === null ? '' : (kp.mastery >= 80 ? 'ok' : (kp.mastery >= 50 ? 'warn' : 'err'))}}">
-              {{kp.mastery === null ? '未练习' : '掌握 ' + kp.mastery + '%'}}
-            </view>
+            <view class="badge {{kp.masteryClass}}">{{kp.masteryText}}</view>
             <view class="btn sm ghost" style="margin-top:10rpx" data-kp="{{kp.id}}" bindtap="practiceKp">练</view>
           </view>
         </view>

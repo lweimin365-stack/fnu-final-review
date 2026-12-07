@@ -1,6 +1,6 @@
 <view class="wrap">
   <view class="profile">
-    <view class="avatar">{{user.name ? user.name[0] : '同'}}</view>
+    <view class="avatar">{{avatarText}}</view>
     <view class="pinfo">
       <view class="pname">{{user.name || '同学'}}</view>
       <view class="pmeta">{{user.college || '阜阳师范大学'}} · {{user.major || ''}}</view>

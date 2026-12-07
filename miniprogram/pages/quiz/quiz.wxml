@@ -2,7 +2,7 @@
   <view class="top">
     <view class="title">{{paper.title}}</view>
     <view class="row">
-      <text class="sub">{{paper.course}} · {{index + 1}}/{{questions.length}} · 已答 {{answeredCount}}</text>
+      <text class="sub">{{paper.course}} · {{posText}} · 已答 {{answeredCount}}</text>
       <text class="clock {{remaining <= 300 ? 'danger' : ''}}">{{clock}}</text>
     </view>
   </view>
@@ -10,7 +10,7 @@
   <scroll-view scroll-y class="body">
     <view class="q-stem">
       {{q.stem}}
-      <text class="q-type">{{q.type === 'single' ? '单选' : (q.type === 'multiple' ? '多选' : (q.type === 'judge' ? '判断' : (q.type === 'fill' ? '填空' : '简答')))}} · {{q.score}} 分</text>
+      <text class="q-type">{{qTypeText}}</text>
     </view>
 
     <block wx:if="{{q.type === 'single' || q.type === 'multiple' || q.type === 'judge'}}">
@@ -29,15 +29,15 @@
     </block>
 
     <view class="sheet">
-      <view class="cell {{idx === index ? 'cur' : (doneFlags[idx] ? 'done' : '')}}"
-            wx:for="{{questions}}" wx:key="id" wx:for-index="idx" wx:for-item="it"
-            data-idx="{{idx}}" bindtap="jump">{{idx + 1}}</view>
+      <view class="cell {{item.cur ? 'cur' : (item.done ? 'done' : '')}}"
+            wx:for="{{sheet}}" wx:key="idx"
+            data-idx="{{item.idx}}" bindtap="jump">{{item.no}}</view>
     </view>
   </scroll-view>
 
   <view class="foot">
-    <view class="btn ghost" bindtap="prev" disabled="{{index === 0}}">上一题</view>
-    <view class="btn ghost" bindtap="next" disabled="{{index === questions.length - 1}}">下一题</view>
+    <view class="btn ghost" bindtap="prev" disabled="{{prevDisabled}}">上一题</view>
+    <view class="btn ghost" bindtap="next" disabled="{{nextDisabled}}">下一题</view>
     <view class="btn" bindtap="confirmSubmit" disabled="{{submitting}}">交卷</view>
   </view>
 </view>
