@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>阜阳师范大学学生期末考试平台</title>
+<link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- ================= 登录 ================= -->
+<div id="login-view" class="hidden">
+  <div class="login-brand">
+    <div class="brand-badge">
+      <div class="crest">FNU</div>
+      <div>
+        <div class="brand-name">阜阳师范大学</div>
+        <div class="brand-sub">FUYANG NORMAL UNIVERSITY</div>
+      </div>
+    </div>
+    <div class="login-hero">
+      <h1>学生期末<span>考试平台</span></h1>
+      <p>在线组卷、限时答题、自动判分，题库文件可一键导入并长期留存，复习报告与试卷随时导出。</p>
+      <ul class="login-points">
+        <li><i>✓</i>四门公共课与专业课示例试卷，开箱即可模拟考试</li>
+        <li><i>✓</i>支持 Word / PPT / Excel / PDF / TXT 题库导入</li>
+        <li><i>✓</i>交卷即出分，逐题解析与知识点掌握度分析</li>
+      </ul>
+    </div>
+    <div class="login-foot">© 2026 阜阳师范大学 · 学生期末考试平台（教学演示版）</div>
+  </div>
+
+  <div class="login-panel">
+    <div class="auth-card">
+      <h2 id="auth-title">登录考试平台</h2>
+      <p class="tip" id="auth-tip">使用学号和密码登录，继续你的期末复习</p>
+
+      <form id="login-form">
+        <div class="field">
+          <label>学号</label>
+          <input type="text" id="login-no" placeholder="请输入学号" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label>密码</label>
+          <input type="password" id="login-pwd" placeholder="请输入密码" autocomplete="current-password" />
+        </div>
+        <button class="btn btn-block" type="submit">登 录</button>
+      </form>
+
+      <form id="register-form" class="hidden">
+        <div class="field">
+          <label>学号</label>
+          <input type="text" id="reg-no" placeholder="请输入学号" />
+        </div>
+        <div class="field">
+          <label>姓名</label>
+          <input type="text" id="reg-name" placeholder="请输入真实姓名" />
+        </div>
+        <div class="field">
+          <label>专业</label>
+          <input type="text" id="reg-major" placeholder="如：物联网工程" />
+        </div>
+        <div class="field">
+          <label>班级</label>
+          <input type="text" id="reg-class" placeholder="如：2024级物联网工程1班" />
+        </div>
+        <div class="field">
+          <label>密码（至少 6 位）</label>
+          <input type="password" id="reg-pwd" placeholder="设置登录密码" />
+        </div>
+        <button class="btn btn-block" type="submit">注册并登录</button>
+      </form>
+
+      <div class="auth-switch">
+        <span id="switch-text">还没有账号？</span>
+        <button type="button" id="switch-btn">立即注册</button>
+      </div>
+
+      <div class="demo-hint">
+        演示账号：<b>2021115071</b> 　密码：<b>123456</b><br />
+        首次启动会自动生成四门课程的示例试卷与题库。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 主应用 ================= -->
+<div id="app-view" class="hidden">
+  <header class="topbar">
+    <div class="logo">
+      <div class="crest">FNU</div>
+      阜阳师范大学
+      <small>学生期末考试平台</small>
+    </div>
+    <div class="topbar-right">
+      <span id="top-user"></span>
+      <div class="avatar" id="top-avatar">李</div>
+      <button class="logout" id="logout-btn">退出</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <button class="nav-item active" data-page="hall"><span class="ico">🎓</span><span>考试大厅</span></button>
+      <button class="nav-item" data-page="records"><span class="ico">📊</span><span>我的成绩</span></button>
+      <button class="nav-item" data-page="import"><span class="ico">📥</span><span>题库导入</span></button>
+      <button class="nav-item" data-page="generate"><span class="ico">✨</span><span>智能生成</span></button>
+      <button class="nav-item" data-page="profile"><span class="ico">👤</span><span>个人中心</span></button>
+      <div class="sidebar-foot">题库与导入文件<br />均留存于本地数据库</div>
+    </aside>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+
+<!-- ================= 答题页 ================= -->
+<div id="exam-view" class="hidden">
+  <div class="exam-top">
+    <div class="exam-head">
+      <div class="title" id="exam-title">考试</div>
+      <div class="sub" id="exam-sub"></div>
+    </div>
+    <div class="timer" id="exam-timer">--:--</div>
+    <button class="btn btn-sm btn-ghost" id="exam-quit">退出</button>
+    <button class="btn btn-sm btn-gold" id="exam-submit">交卷</button>
+  </div>
+  <div class="exam-body">
+    <div class="exam-main">
+      <div class="q-wrap" id="exam-question"></div>
+    </div>
+    <aside class="exam-side">
+      <div class="card-head" style="padding:0 0 10px;border:none">
+        <h3>答题卡</h3>
+        <span class="sub" id="exam-progress">0 / 0</span>
+      </div>
+      <div class="sheet" id="exam-sheet"></div>
+      <div class="legend">
+        <span><i class="d"></i>已答</span>
+        <span><i class="c"></i>当前</span>
+        <span><i class="n"></i>未答</span>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="modal-root"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
