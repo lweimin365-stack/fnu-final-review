@@ -7,7 +7,7 @@ import re
 import uuid
 from datetime import datetime
 
-from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Cookie, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -27,8 +27,11 @@ init_db()
 
 
 # ------------------------------------------------------------------ 工具
-def current_user(session: str = Cookie(default=None)):
-    user = user_by_token(session)
+def current_user(session: str = Cookie(default=None), authorization: str = Header(default=None)):
+    token = session
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    user = user_by_token(token)
     if not user:
         raise HTTPException(status_code=401, detail="登录状态已失效，请重新登录")
     return user
@@ -128,7 +131,7 @@ def login(data: LoginIn):
         raise HTTPException(status_code=400, detail="学号或密码不正确")
     token = create_session(user["id"])
     from fastapi.responses import JSONResponse
-    resp = JSONResponse({"ok": True, "user": _public_user(user)})
+    resp = JSONResponse({"ok": True, "token": token, "user": _public_user(user)})
     resp.set_cookie("session", token, max_age=7 * 24 * 3600, httponly=True, samesite="lax")
     return resp
 
@@ -149,14 +152,16 @@ def register(data: RegisterIn):
     )
     token = create_session(uid)
     from fastapi.responses import JSONResponse
-    resp = JSONResponse({"ok": True, "user": _public_user(query_one("SELECT * FROM users WHERE id=?", (uid,)))})
+    resp = JSONResponse({"ok": True, "token": token, "user": _public_user(query_one("SELECT * FROM users WHERE id=?", (uid,)))})
     resp.set_cookie("session", token, max_age=7 * 24 * 3600, httponly=True, samesite="lax")
     return resp
 
 
 @app.post("/api/auth/logout")
-def logout(session: str = Cookie(default=None)):
+def logout(session: str = Cookie(default=None), authorization: str = Header(default=None)):
     drop_session(session)
+    if authorization and authorization.lower().startswith("bearer "):
+        drop_session(authorization[7:].strip())
     from fastapi.responses import JSONResponse
     resp = JSONResponse({"ok": True})
     resp.delete_cookie("session")
@@ -306,6 +311,7 @@ def get_attempt(attempt_id: int, user=Depends(current_user)):
     return {
         "attempt": {k: attempt[k] for k in ("id", "status", "started_at", "submitted_at", "score", "time_used")},
         "paper": {"id": paper["id"], "title": paper["title"], "course": paper["course"],
+                  "course_id": paper["course_id"], "pass_score": paper["pass_score"],
                   "duration_min": paper["duration_min"], "total_score": paper["total_score"]},
         "questions": questions,
         "remaining": _remaining_seconds(attempt, paper) if attempt["status"] == "ongoing" else 0,
@@ -438,7 +444,8 @@ def result(attempt_id: int, user=Depends(current_user)):
     return {
         "attempt": {k: attempt[k] for k in ("id", "started_at", "submitted_at", "score", "time_used")},
         "paper": {"id": paper["id"], "title": paper["title"], "course": paper["course"],
-                  "total_score": paper["total_score"], "pass_score": paper["pass_score"]},
+                  "course_id": paper["course_id"], "total_score": paper["total_score"],
+                  "pass_score": paper["pass_score"]},
         "questions": questions,
         "type_stats": type_stats,
         "knowledge_stats": knowledge_stats,

@@ -1,0 +1,36 @@
+<view class="wrap">
+  <view class="profile">
+    <view class="avatar">{{user.name ? user.name[0] : '同'}}</view>
+    <view class="pinfo">
+      <view class="pname">{{user.name || '同学'}}</view>
+      <view class="pmeta">{{user.college || '阜阳师范大学'}} · {{user.major || ''}}</view>
+      <view class="pmeta">学号 {{user.student_no || '-'}} · {{user.class_name || ''}}</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="stats">
+      <view class="stat"><view class="n">{{stats.courses}}</view><view class="l">在学课程</view></view>
+      <view class="stat"><view class="n">{{stats.mistakes}}</view><view class="l">待攻克错题</view></view>
+      <view class="stat"><view class="n">{{stats.mastery}}%</view><view class="l">平均掌握度</view></view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">学习成果导出</view>
+    <view class="cell" bindtap="exportOutline">
+      <text>导出复习提纲（Word）</text><text class="muted">›</text>
+    </view>
+    <view class="cell" bindtap="exportMistakes">
+      <text>导出错题本（Word）</text><text class="muted">›</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">关于</view>
+    <view class="muted small">阜阳师范大学 · 本校化 AI 期末复习平台（小程序端）</view>
+    <view class="muted small" style="margin-top:8rpx">上传教材/课件/真题 → 抽取知识点 → 自动出题 → 按考试日排计划 → 练习与错题闭环，所有资料与作答记录保存在后端数据库。</view>
+  </view>
+
+  <view class="btn ghost" style="margin-top:24rpx" bindtap="logout">退出登录</view>
+</view>

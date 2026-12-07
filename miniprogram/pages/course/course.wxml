@@ -1,0 +1,74 @@
+<view class="wrap" wx:if="{{course}}">
+  <view class="page-title">{{course.name}}</view>
+  <view class="page-sub">{{course.textbook}} · {{course.term}} · 教师 {{course.teacher}}</view>
+
+  <view class="stats">
+    <view class="stat"><view class="stat-inner">
+      <view class="label">知识点</view>
+      <view class="value">{{stats.kp_total}}<text>个</text></view>
+      <view class="foot">来自 {{materials.length}} 份资料</view>
+    </view></view>
+    <view class="stat"><view class="stat-inner">
+      <view class="label">已练知识点</view>
+      <view class="value">{{stats.practiced}}<text>个</text></view>
+      <view class="foot">平均掌握度 {{stats.mastery}}%</view>
+    </view></view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">课程资料</view>
+    <view class="row" style="gap:16rpx;margin-bottom:16rpx">
+      <view class="btn" style="flex:1" bindtap="upload">{{uploading ? '上传中…' : '上传课件/教材'}}</view>
+      <view class="btn gold" style="flex:1" bindtap="practiceAll">随机练习</view>
+    </view>
+    <view class="row" style="margin-bottom:16rpx">
+      <view class="btn ghost sm" bindtap="exportOutline">导出复习提纲</view>
+      <text class="hint">Word 文档，含章节与掌握度</text>
+    </view>
+    <view class="mat" wx:for="{{materials}}" wx:key="id">
+      <view class="row">
+        <text class="mname">{{item.filename}}</text>
+        <text class="badge {{item.status === 'parsed' ? 'ok' : 'err'}}">{{item.status === 'parsed' ? '已解析' : '失败'}}</text>
+      </view>
+      <view class="hint">{{item.chars}} 字 · {{item.knowledge_count}} 知识点 / {{item.question_count}} 题 · {{item.created_at}}</view>
+    </view>
+    <view class="empty" wx:if="{{!materials.length}}">还没有资料，上传课件后自动拆解知识点</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">生成复习计划</view>
+    <view class="row" style="margin-bottom:14rpx">
+      <text class="muted">考试日期</text>
+      <picker mode="date" value="{{examDate}}" start="{{today}}" bindchange="pickDate">
+        <view class="picker">{{examDate}}</view>
+      </picker>
+    </view>
+    <view class="row" style="margin-bottom:16rpx">
+      <text class="muted">每天复习分钟数</text>
+      <input class="mini-input" type="number" value="{{minutes}}" bindinput="inputMinutes" />
+    </view>
+    <view class="btn block" bindtap="createPlan">生成逐日计划</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">知识点与掌握度<text class="sub">{{chapters.length}} 个章节</text></view>
+    <block wx:for="{{chapters}}" wx:key="chapter" wx:for-item="ch">
+      <view class="chapter">{{ch.chapter}}（{{ch.items.length}}）</view>
+      <view class="kp" wx:for="{{ch.items}}" wx:key="id" wx:for-item="kp">
+        <view class="row">
+          <view style="flex:1;padding-right:16rpx">
+            <view class="name">{{kp.name}}<text class="stars">{{kp.stars}}</text></view>
+            <view class="hint">{{kp.summary}}</view>
+          </view>
+          <view style="text-align:right">
+            <view class="badge {{kp.mastery === null ? '' : (kp.mastery >= 80 ? 'ok' : (kp.mastery >= 50 ? 'warn' : 'err'))}}">
+              {{kp.mastery === null ? '未练习' : '掌握 ' + kp.mastery + '%'}}
+            </view>
+            <view class="btn sm ghost" style="margin-top:10rpx" data-kp="{{kp.id}}" bindtap="practiceKp">练</view>
+          </view>
+        </view>
+      </view>
+    </block>
+    <view class="empty" wx:if="{{!chapters.length}}">暂无知识点，先上传讲义或教材</view>
+  </view>
+</view>

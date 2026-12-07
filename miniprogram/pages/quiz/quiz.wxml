@@ -1,0 +1,45 @@
+<view class="quiz" wx:if="{{ready}}">
+  <view class="top">
+    <view class="title">{{paper.title}}</view>
+    <view class="row">
+      <text class="sub">{{paper.course}} · {{index + 1}}/{{questions.length}} · 已答 {{answeredCount}}</text>
+      <text class="clock {{remaining <= 300 ? 'danger' : ''}}">{{clock}}</text>
+    </view>
+  </view>
+
+  <scroll-view scroll-y class="body">
+    <view class="q-stem">
+      {{q.stem}}
+      <text class="q-type">{{q.type === 'single' ? '单选' : (q.type === 'multiple' ? '多选' : (q.type === 'judge' ? '判断' : (q.type === 'fill' ? '填空' : '简答')))}} · {{q.score}} 分</text>
+    </view>
+
+    <block wx:if="{{q.type === 'single' || q.type === 'multiple' || q.type === 'judge'}}">
+      <view class="opt {{item.picked ? 'sel' : ''}}" wx:for="{{pickList}}" wx:key="key" data-key="{{item.key}}" bindtap="pick">
+        <text class="k">{{item.key}}</text>{{item.text}}
+      </view>
+      <view class="hint" wx:if="{{q.type === 'multiple'}}">多选题：可选多个选项，全对才得分</view>
+    </block>
+
+    <block wx:elif="{{q.type === 'fill'}}">
+      <input class="input" placeholder="请填写答案" value="{{answer}}" bindinput="onFill" />
+    </block>
+
+    <block wx:else>
+      <textarea class="textarea" placeholder="请作答，系统按关键词命中比例给分" value="{{answer}}" bindinput="onFill" />
+    </block>
+
+    <view class="sheet">
+      <view class="cell {{idx === index ? 'cur' : (doneFlags[idx] ? 'done' : '')}}"
+            wx:for="{{questions}}" wx:key="id" wx:for-index="idx" wx:for-item="it"
+            data-idx="{{idx}}" bindtap="jump">{{idx + 1}}</view>
+    </view>
+  </scroll-view>
+
+  <view class="foot">
+    <view class="btn ghost" bindtap="prev" disabled="{{index === 0}}">上一题</view>
+    <view class="btn ghost" bindtap="next" disabled="{{index === questions.length - 1}}">下一题</view>
+    <view class="btn" bindtap="confirmSubmit" disabled="{{submitting}}">交卷</view>
+  </view>
+</view>
+
+<view class="empty" wx:else>正在加载题目…</view>

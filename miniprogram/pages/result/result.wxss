@@ -1,0 +1,5 @@
+.review { border-left: 6rpx solid #d94545; padding: 14rpx 0 14rpx 18rpx; margin-bottom: 18rpx; }
+.review.correct { border-left-color: #1f9d55; }
+.review .stem { font-size: 27rpx; line-height: 1.6; margin-bottom: 10rpx; }
+.review .line { font-size: 23rpx; color: #4a5a6d; margin-top: 6rpx; }
+.review .analysis { font-size: 22rpx; color: #6b7a8d; background: #f7f9fc; padding: 14rpx; border-radius: 12rpx; margin-top: 10rpx; }

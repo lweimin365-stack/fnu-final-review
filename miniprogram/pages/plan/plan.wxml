@@ -1,0 +1,33 @@
+<view class="wrap">
+  <view class="page-title">复习计划</view>
+  <view class="page-sub" wx:if="{{plan}}">{{plan.course}} · 考试 {{plan.exam_date}} · 共 {{plan.days}} 天 · 每天 {{plan.daily_minutes}} 分钟</view>
+
+  <block wx:if="{{plans.length}}">
+    <scroll-view scroll-x class="tabs">
+      <view class="chip {{item.id === plan.id ? 'on' : ''}}" wx:for="{{plans}}" wx:key="id"
+            data-id="{{item.id}}" bindtap="switchPlan">{{item.course}}</view>
+    </scroll-view>
+
+    <view class="card day {{d.day_index === plan.today_index ? 'today' : ''}}" wx:for="{{days}}" wx:key="day_index" wx:for-item="d">
+      <view class="day-head">
+        第 {{d.day_index}} 天
+        <text class="badge ok" wx:if="{{d.day_index === plan.today_index}}">今天</text>
+        <text class="hint" wx:if="{{d.day_index === plan.days}}">考前最后一天</text>
+      </view>
+      <view class="task {{t.done ? 'done' : ''}}" wx:for="{{d.tasks}}" wx:key="id" wx:for-item="t">
+        <view class="check" data-id="{{t.id}}" bindtap="toggleTask">{{t.done ? '✓' : ''}}</view>
+        <view style="flex:1">
+          <view class="t">{{t.title}}</view>
+          <view class="d">{{t.detail}}</view>
+        </view>
+        <view class="btn sm" wx:if="{{t.kind === 'practice'}}" data-kp="{{t.kp_id}}" data-count="{{t.question_count}}"
+              bindtap="practice">练习</view>
+      </view>
+    </view>
+  </block>
+
+  <view class="card" wx:else>
+    <view class="empty">还没有复习计划，去课程详情选择考试日期即可生成</view>
+    <view class="btn block" bindtap="goCourses">去选课程</view>
+  </view>
+</view>

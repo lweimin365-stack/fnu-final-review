@@ -1,0 +1,7 @@
+.tabs { white-space: nowrap; margin-bottom: 18rpx; }
+.chip { display: inline-block; padding: 12rpx 26rpx; border-radius: 999rpx; background: #fff;
+  color: #43566d; font-size: 25rpx; margin-right: 14rpx; border: 1rpx solid #e3e9f0; }
+.chip.on { background: #14395e; color: #fff; border-color: #14395e; }
+.card.day { border: 1rpx solid #e3e9f0; }
+.card.day.today { border-color: #2f6fa8; box-shadow: 0 0 0 4rpx rgba(47,111,168,.08); }
+.day-head { font-size: 27rpx; font-weight: 600; color: #14395e; margin-bottom: 8rpx; display: flex; align-items: center; gap: 12rpx; }

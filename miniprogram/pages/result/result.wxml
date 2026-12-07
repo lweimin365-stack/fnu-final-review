@@ -1,0 +1,30 @@
+<view class="wrap" wx:if="{{ready}}">
+  <view class="score-hero">
+    <view class="num">{{attempt.score}}<text>/ {{paper.total_score}}</text></view>
+    <view class="label">{{practice ? '本组练习完成' : (pass ? '恭喜通过' : '未达及格线，继续加油')}} · 得分率 {{rate}}%</view>
+  </view>
+
+  <view class="card" style="margin-top:20rpx">
+    <view class="row"><text class="muted">{{practice ? '题目数' : '及格线'}}</text><text>{{practice ? questions.length + ' 题' : paper.pass_score + ' 分'}}</text></view>
+    <view class="row" style="margin-top:12rpx"><text class="muted">用时</text><text>{{attempt.time_used ? (attempt.time_used / 60).toFixed(0) : 0}} 分钟</text></view>
+    <view class="row" style="margin-top:12rpx"><text class="muted">错题数</text><text>{{wrongCount}} 题</text></view>
+    <view class="row" style="margin-top:20rpx">
+      <view class="btn ghost sm" bindtap="backHome">回首页</view>
+      <view class="btn sm" bindtap="again">再练一组</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">逐题解析</view>
+    <view class="review {{item.correct ? 'correct' : ''}}" wx:for="{{questions}}" wx:key="id">
+      <view class="stem">{{index + 1}}. {{item.stem}}<text class="q-type">{{item.got}}/{{item.fullScore}} 分</text></view>
+      <view class="opt {{o.hit ? 'hit' : (o.mine ? 'miss' : '')}}" wx:for="{{item.options}}" wx:key="key" wx:for-item="o">
+        <text class="k">{{o.key}}</text>{{o.text}}
+      </view>
+      <view class="line">你的作答：{{item.myAnswer}}</view>
+      <view class="line">正确答案：{{item.answerText}}</view>
+      <view class="analysis" wx:if="{{item.analysis}}">解析：{{item.analysis}}</view>
+    </view>
+  </view>
+</view>
+<view class="empty" wx:else>正在生成成绩单…</view>

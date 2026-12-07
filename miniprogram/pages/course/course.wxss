@@ -1,0 +1,6 @@
+.mat { padding: 16rpx 0; border-bottom: 1rpx solid #f1f5f9; }
+.mat:last-of-type { border-bottom: none; }
+.mname { font-size: 26rpx; color: #25384d; flex: 1; padding-right: 12rpx; }
+.picker { color: #2f6fa8; font-size: 28rpx; border-bottom: 2rpx solid #e3e9f0; padding: 4rpx 8rpx; }
+.mini-input { width: 160rpx; text-align: right; background: #f7f9fc; border: 2rpx solid #e3e9f0;
+  border-radius: 10rpx; padding: 8rpx 16rpx; font-size: 26rpx; }

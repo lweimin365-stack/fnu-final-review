@@ -1,0 +1,10 @@
+.quiz { display: flex; flex-direction: column; height: 100vh; }
+.top { background: #14395e; color: #fff; padding: 24rpx 28rpx; }
+.top .title { font-size: 30rpx; font-weight: 600; margin-bottom: 8rpx; }
+.top .sub { font-size: 22rpx; opacity: .8; }
+.clock { font-size: 30rpx; font-weight: 700; letter-spacing: 2rpx; }
+.clock.danger { color: #ffd0d0; }
+
+.body { flex: 1; padding: 28rpx; box-sizing: border-box; }
+.foot { display: flex; gap: 18rpx; padding: 20rpx 28rpx 40rpx; background: #fff; border-top: 1rpx solid #e3e9f0; }
+.foot .btn { flex: 1; }

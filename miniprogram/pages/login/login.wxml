@@ -1,0 +1,36 @@
+<view class="login-page">
+  <view class="hero">
+    <view class="brand">FNU</view>
+    <view class="school">阜阳师范大学</view>
+    <view class="title">本校化 AI 期末复习</view>
+    <view class="desc">上传教材、课件、讲义和真题，自动拆解知识点、生成专属题库，并按考试日期排出逐日计划。</view>
+    <view class="points">
+      <view>· 课件 PPT / Word / PDF 一键解析</view>
+      <view>· 知识点自动出题，练习即更新掌握度</view>
+      <view>· 导出复习提纲、模拟卷与错题本</view>
+    </view>
+  </view>
+
+  <view class="panel">
+    <view class="panel-title">{{mode === 'login' ? '登录复习平台' : '注册学生账号'}}</view>
+
+    <input class="input" placeholder="学号" value="{{student_no}}" data-field="student_no" bindinput="onInput" />
+    <input class="input" placeholder="密码" password="{{true}}" value="{{password}}" data-field="password" bindinput="onInput" />
+
+    <block wx:if="{{mode === 'register'}}">
+      <input class="input" placeholder="姓名" value="{{name}}" data-field="name" bindinput="onInput" />
+      <input class="input" placeholder="专业（如物联网工程）" value="{{major}}" data-field="major" bindinput="onInput" />
+      <input class="input" placeholder="班级" value="{{class_name}}" data-field="class_name" bindinput="onInput" />
+    </block>
+
+    <button class="btn block" bindtap="submit" disabled="{{loading}}">
+      {{loading ? '请稍候…' : (mode === 'login' ? '登 录' : '注册并登录')}}
+    </button>
+
+    <view class="switch" bindtap="switchMode">
+      {{mode === 'login' ? '还没有账号？立即注册' : '已有账号？返回登录'}}
+    </view>
+
+    <view class="demo" bindtap="demoLogin">演示账号：2021115071 / 123456（点此一键登录）</view>
+  </view>
+</view>

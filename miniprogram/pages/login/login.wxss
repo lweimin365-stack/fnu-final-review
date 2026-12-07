@@ -1,0 +1,16 @@
+.login-page { min-height: 100vh; background: #f2f5f9; }
+.hero { background: linear-gradient(160deg, #14395e, #1f4e79 60%, #2f6fa8); color: #fff; padding: 60rpx 40rpx 70rpx; }
+.brand { width: 96rpx; height: 96rpx; border: 2rpx solid rgba(255,255,255,.6); border-radius: 50%;
+  line-height: 96rpx; text-align: center; font-size: 26rpx; letter-spacing: 2rpx; margin-bottom: 24rpx; }
+.school { font-size: 32rpx; margin-bottom: 30rpx; letter-spacing: 2rpx; }
+.title { font-size: 52rpx; font-weight: 700; line-height: 1.4; }
+.desc { font-size: 25rpx; opacity: .85; line-height: 1.7; margin-top: 16rpx; }
+.points { font-size: 23rpx; opacity: .8; line-height: 1.9; margin-top: 24rpx; }
+
+.panel { background: #fff; border-radius: 28rpx 28rpx 0 0; margin-top: -36rpx; padding: 40rpx 40rpx 60rpx; }
+.panel-title { font-size: 36rpx; font-weight: 700; color: #14395e; margin-bottom: 28rpx; }
+.input { height: 92rpx; line-height: 92rpx; background: #f7f9fc; border: 2rpx solid #e3e9f0;
+  border-radius: 14rpx; padding: 0 24rpx; margin-bottom: 20rpx; font-size: 28rpx; }
+.btn.block { margin-top: 10rpx; }
+.switch { text-align: center; color: #2f6fa8; font-size: 25rpx; margin-top: 26rpx; }
+.demo { margin-top: 28rpx; background: #f7f9fc; border-radius: 14rpx; padding: 20rpx; font-size: 23rpx; color: #748196; text-align: center; }

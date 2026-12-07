@@ -1,0 +1,35 @@
+{
+  "pages": [
+    "pages/login/login",
+    "pages/home/home",
+    "pages/courses/courses",
+    "pages/course/course",
+    "pages/plan/plan",
+    "pages/mistakes/mistakes",
+    "pages/quiz/quiz",
+    "pages/result/result",
+    "pages/me/me"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#14395e",
+    "navigationBarTitleText": "本校化 AI 期末复习",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f2f5f9"
+  },
+  "tabBar": {
+    "color": "#748196",
+    "selectedColor": "#14395e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/home", "text": "今日复习" },
+      { "pagePath": "pages/courses/courses", "text": "我的课程" },
+      { "pagePath": "pages/plan/plan", "text": "复习计划" },
+      { "pagePath": "pages/mistakes/mistakes", "text": "错题本" },
+      { "pagePath": "pages/me/me", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

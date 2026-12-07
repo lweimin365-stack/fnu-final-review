@@ -1,0 +1,33 @@
+<view class="wrap">
+  <view class="page-title">错题本</view>
+  <view class="page-sub">共 {{list.length}} 题错题，{{pending}} 题待攻克</view>
+
+  <view class="row" style="margin-bottom:16rpx">
+    <view class="btn ghost sm" bindtap="exportBook">导出错题本</view>
+  </view>
+
+  <scroll-view scroll-x class="tabs">
+    <view class="chip {{courseId === 0 ? 'on' : ''}}" data-id="0" bindtap="filterCourse">全部</view>
+    <view class="chip {{courseId === item.id ? 'on' : ''}}" wx:for="{{courses}}" wx:key="id"
+          data-id="{{item.id}}" bindtap="filterCourse">{{item.name}}</view>
+  </scroll-view>
+
+  <view class="card" wx:for="{{list}}" wx:key="question_id">
+    <view class="row">
+      <text class="muted">{{item.type}} · 错 {{item.wrong}} 次</text>
+      <text class="badge {{item.mastered ? 'ok' : 'err'}}">{{item.mastered ? '已掌握' : '待攻克'}}</text>
+    </view>
+    <view class="stem">{{item.stem}}</view>
+    <view class="opt {{o.key === item.answer ? 'hit' : ''}}" wx:for="{{item.options}}" wx:key="key" wx:for-item="o">
+      <text class="k">{{o.key}}</text>{{o.text}}
+    </view>
+    <view class="muted" style="margin-top:8rpx">正确答案：{{item.answerText}}　{{item.course}} · {{item.knowledge}}</view>
+    <view class="analysis" wx:if="{{item.analysis}}">解析：{{item.analysis}}</view>
+    <view class="row" style="margin-top:14rpx">
+      <text></text>
+      <view class="btn sm ghost" data-id="{{item.question_id}}" bindtap="master">{{item.mastered ? '标记未掌握' : '我已掌握'}}</view>
+    </view>
+  </view>
+
+  <view class="empty" wx:if="{{!loading && !list.length}}">这个范围还没有错题</view>
+</view>

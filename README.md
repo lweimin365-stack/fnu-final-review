@@ -54,6 +54,13 @@ Windows 用户可直接双击 **`启动平台.bat`**，浏览器会自动打开 
 
 传统的考试能力完整保留：限时倒计时、作答即时保存、交卷自动判分、逐题解析、题型/知识点得分率。
 
+### 微信小程序端
+
+同一套后端 + 同一份数据库，另提供 `miniprogram/` 小程序客户端（tabBar：今日复习 / 我的课程 / 复习计划 / 错题本 / 我的），
+功能与网页端对齐：登录注册、上传课件、生成计划、逐日勾任务、按知识点练、答题交卷、成绩解析、错题本、导出 Word。
+小程序走 `Authorization: Bearer <token>` 鉴权（登录/注册接口同时返回 token，网页端继续用 Cookie）。
+导入方式与注意事项见 [miniprogram/README.md](miniprogram/README.md)。
+
 ---
 
 ## 四、题库文件格式
@@ -116,8 +123,15 @@ D. 云端存储
 │  ├─ materials/              上传的课件/教材原文件
 │  └─ exports/                生成的 Word / Excel
 ├─ 示例题库文件/
+├─ miniprogram/               微信小程序端（复用同一后端）
+│  ├─ app.js / app.json / app.wxss
+│  ├─ config.js               后端地址 BASE_URL
+│  ├─ utils/api.js            请求封装（自动带 Bearer Token）
+│  └─ pages/                  login / home / courses / course / plan /
+│                             mistakes / quiz / result / me
 └─ tools/
    ├─ make_samples.py         重新生成示例文件
+   ├─ serve_dev.py            固定 8011 端口的开发启动脚本
    └─ smoke_test.py           端到端冒烟测试
 ```
 

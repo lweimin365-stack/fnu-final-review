@@ -1,0 +1,12 @@
+.profile { display: flex; align-items: center; gap: 22rpx; background: #14395e; border-radius: 24rpx;
+  padding: 34rpx 28rpx; margin-bottom: 20rpx; color: #fff; }
+.avatar { width: 96rpx; height: 96rpx; border-radius: 50%; background: #c9a227; color: #14395e;
+  font-size: 40rpx; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.pname { font-size: 32rpx; font-weight: 600; }
+.pmeta { font-size: 22rpx; opacity: .82; margin-top: 6rpx; }
+.cell { display: flex; justify-content: space-between; align-items: center; padding: 22rpx 0;
+  border-bottom: 1rpx solid #eef2f7; font-size: 27rpx; }
+.cell:last-child { border-bottom: none; }
+.small { font-size: 23rpx; line-height: 1.7; }
+.stat .n { font-size: 38rpx; font-weight: 700; color: #14395e; }
+.stat .l { font-size: 21rpx; color: #7b8a9c; margin-top: 4rpx; }

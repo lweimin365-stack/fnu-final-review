@@ -1,0 +1,65 @@
+<view class="wrap">
+  <view class="page-title">{{school || '本校'}} · 今日复习</view>
+  <view class="page-sub" wx:if="{{plan}}">{{plan.course}} 复习计划第 {{plan.today_index}}/{{plan.days}} 天，距考试还有 {{dayLeft}} 天</view>
+  <view class="page-sub" wx:else>还没有进行中的计划，到「我的课程」里生成一份</view>
+
+  <view class="stats">
+    <view class="stat"><view class="stat-inner">
+      <view class="label">在学课程</view>
+      <view class="value">{{courses.length}}<text>门</text></view>
+      <view class="foot">含教材与讲义知识点</view>
+    </view></view>
+    <view class="stat"><view class="stat-inner">
+      <view class="label">今日待完成</view>
+      <view class="value">{{todayTasks.length}}<text>项</text></view>
+      <view class="foot">点圆圈可勾选完成</view>
+    </view></view>
+    <view class="stat"><view class="stat-inner">
+      <view class="label">待攻克错题</view>
+      <view class="value">{{mistakeCount}}<text>题</text></view>
+      <view class="foot" bindtap="goMistakes">去错题本 →</view>
+    </view></view>
+    <view class="stat"><view class="stat-inner">
+      <view class="label">平均掌握度</view>
+      <view class="value">{{avgMastery}}<text>%</text></view>
+      <view class="foot">按知识点正确率计算</view>
+    </view></view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">今天要做的<text class="sub">{{plan ? '按计划自动生成' : '暂无计划'}}</text></view>
+    <block wx:if="{{todayTasks.length}}">
+      <view class="task {{item.done ? 'done' : ''}}" wx:for="{{todayTasks}}" wx:key="id">
+        <view class="check" data-id="{{item.id}}" bindtap="toggleTask">{{item.done ? '✓' : ''}}</view>
+        <view style="flex:1">
+          <view class="t">{{item.title}}</view>
+          <view class="d">{{item.detail}}</view>
+        </view>
+        <view class="btn sm" wx:if="{{item.kind === 'practice'}}"
+              data-course="{{plan.course_id}}" data-kp="{{item.kp_id}}" data-count="{{item.question_count}}"
+              bindtap="practice">练习</view>
+      </view>
+    </block>
+    <view class="empty" wx:else>{{plan ? '今天没有安排任务' : '去「我的课程」为某门课生成复习计划'}}</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">我的课程<text class="sub">点卡片进入课程</text></view>
+    <view class="course" wx:for="{{courses}}" wx:key="id" data-id="{{item.id}}" bindtap="goCourse">
+      <view class="row">
+        <view>
+          <text class="tag">{{item.code}}</text>
+          <text class="muted" style="margin-left:12rpx">{{item.kp_count}} 个知识点</text>
+        </view>
+        <text class="hint">{{item.material_count}} 份资料</text>
+      </view>
+      <view class="cname">{{item.name}}</view>
+      <view class="muted">{{item.textbook || '暂无教材信息'}}</view>
+      <view class="progress"><view class="bar {{item.mastery < 60 ? 'low' : ''}}" style="width:{{item.mastery}}%"></view></view>
+      <view class="row">
+        <text class="hint">掌握度 {{item.mastery}}% · 已练 {{item.practiced_count}}/{{item.kp_count}}</text>
+        <text class="hint">{{item.question_count}} 题</text>
+      </view>
+    </view>
+  </view>
+</view>

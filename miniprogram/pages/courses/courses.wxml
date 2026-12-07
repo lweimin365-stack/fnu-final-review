@@ -1,0 +1,23 @@
+<view class="wrap">
+  <view class="page-title">我的课程</view>
+  <view class="page-sub">点进课程可上传课件、查看知识点掌握度、生成复习计划</view>
+
+  <view class="card" wx:for="{{courses}}" wx:key="id" data-id="{{item.id}}" bindtap="goCourse">
+    <view class="row">
+      <view>
+        <text class="tag">{{item.code}}</text>
+        <text class="muted" style="margin-left:12rpx">{{item.term}}</text>
+      </view>
+      <text class="badge {{item.mastery >= 80 ? 'ok' : (item.mastery >= 50 ? 'warn' : 'err')}}">掌握度 {{item.mastery}}%</text>
+    </view>
+    <view class="name">{{item.name}}</view>
+    <view class="muted">教材：{{item.textbook || '未填写'}}　教师：{{item.teacher || '—'}}</view>
+    <view class="progress"><view class="bar {{item.mastery < 60 ? 'low' : ''}}" style="width:{{item.mastery}}%"></view></view>
+    <view class="row">
+      <text class="hint">知识点 {{item.kp_count}} 个 · 已练 {{item.practiced_count}}</text>
+      <text class="hint">{{item.material_count}} 份资料 / {{item.question_count}} 题</text>
+    </view>
+  </view>
+
+  <view class="empty" wx:if="{{!loading && !courses.length}}">暂无课程</view>
+</view>
