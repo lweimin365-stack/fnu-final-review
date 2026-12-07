@@ -1,0 +1,12 @@
+# 渲染平台用：一键部署为公网可访问的动态站点
+services:
+  - type: web
+    name: fnu-final-review
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATA_DIR
+        value: /app/data

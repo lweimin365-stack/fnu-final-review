@@ -3,7 +3,8 @@ import os
 import sqlite3
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+# 部署时可用 DATA_DIR 指向持久化磁盘（如 /var/data），本地默认项目下 data/
+DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(BASE_DIR, "data")
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 EXPORT_DIR = os.path.join(DATA_DIR, "exports")
 MATERIAL_DIR = os.path.join(DATA_DIR, "materials")
