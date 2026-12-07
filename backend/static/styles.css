@@ -286,3 +286,38 @@ input.answer:focus{outline:none;border-color:var(--navy-3);box-shadow:0 0 0 3px 
   .exam-main{padding:18px 16px}
   .page-head{flex-wrap:wrap;align-items:flex-start}
 }
+/* ---------- 本校化复习新增 ---------- */
+.course-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.course-card{border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;transition:.18s;background:#fff}
+.course-card:hover{border-color:var(--navy-3);box-shadow:var(--shadow);transform:translateY(-2px)}
+.course-card h4{margin:8px 0 6px;font-size:16px;color:var(--navy)}
+.course-card .desc{font-size:12.5px;color:var(--muted);line-height:1.7;margin-bottom:10px;min-height:34px}
+.course-card .progress{margin-top:6px}
+.task-item{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px dashed var(--line)}
+.task-item:last-child{border-bottom:none}
+.task-item.done .task-title{color:var(--muted);text-decoration:line-through}
+.task-check{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--navy-3);background:#fff;color:var(--navy-3);
+  font-size:12px;line-height:1;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
+.task-item.done .task-check{background:var(--ok);border-color:var(--ok);color:#fff}
+.task-title{font-size:14px;font-weight:600;color:var(--navy);margin-bottom:3px}
+.chapter{border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-bottom:12px}
+.chapter-head{display:flex;justify-content:space-between;align-items:center;font-weight:600;color:var(--navy);
+  padding:10px 0;border-bottom:1px dashed var(--line)}
+.kp-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #f4f7fb}
+.kp-row:last-child{border-bottom:none}
+.kp-name{font-size:13.5px;font-weight:600;color:#25384d;margin-bottom:3px}
+.stars{color:var(--gold);font-size:11px;margin-left:8px;letter-spacing:1px}
+.kp-mastery{display:flex;align-items:center;gap:8px;flex:none}
+.day-block{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.day-block.today{border-color:var(--navy-3);box-shadow:0 0 0 3px rgba(47,111,168,.08)}
+.day-head{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--navy);margin-bottom:6px}
+.chip{border:1px solid var(--line);background:#fff;color:#43566d;border-radius:999px;padding:7px 14px;
+  font-size:13px;cursor:pointer;transition:.15s}
+.chip:hover{border-color:var(--navy-3)}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (max-width:640px){
+  .course-grid{grid-template-columns:1fr}
+  .kp-row{flex-direction:column;align-items:flex-start}
+  .kp-mastery{width:100%;justify-content:space-between}
+  .task-item{flex-wrap:wrap}
+}

@@ -1,8 +1,10 @@
-"""初始化示例数据：课程、示例题库、四套期末考试卷、演示账号。"""
+"""初始化示例数据：学校、课程、讲义资料、知识点、题库、四套期末考试卷、演示账号。"""
 import json
+import os
 
 from .auth import make_password
-from .database import get_conn
+from .database import MATERIAL_DIR, get_conn
+from .knowledge import build_course_knowledge
 
 DEMO_USER = {
     "student_no": "2021115071",
@@ -14,12 +16,62 @@ DEMO_USER = {
     "phone": "",
 }
 
+SCHOOL = ("阜阳师范大学", "阜阳")
+
 COURSES = [
-    ("计算机基础", "CS101", "王老师", 3),
-    ("C语言程序设计", "CS102", "刘老师", 4),
-    ("大学英语（一）", "EN101", "陈老师", 3),
-    ("思想道德与法治", "PE101", "赵老师", 3),
+    ("计算机基础", "CS101", "王老师", 3, "《大学计算机基础》（第4版）", "2026-2027学年第一学期"),
+    ("C语言程序设计", "CS102", "刘老师", 4, "《C程序设计》（第五版）", "2026-2027学年第一学期"),
+    ("大学英语（一）", "EN101", "陈老师", 3, "《新视野大学英语读写教程1》", "2026-2027学年第一学期"),
+    ("思想道德与法治", "PE101", "赵老师", 3, "《思想道德与法治》（2023年版）", "2026-2027学年第一学期"),
 ]
+
+MATERIAL_TEXTS = {
+    "计算机基础": """第一章 计算机基础知识
+冯·诺依曼体系结构是指将程序和数据一同存放在存储器中，由控制器按顺序自动取出并执行指令的计算机结构。
+计算机病毒是指人为编制的、具有传染性和破坏性、能够自我复制并寄生于其他程序之中的一组指令或代码。
+操作系统是指管理计算机硬件与软件资源、并为用户提供统一操作界面的系统软件。
+进程是指程序在一个数据集合上的一次运行过程，是系统进行资源分配和独立调度的基本单位。
+IPv4地址是指由32位二进制数组成、用于在互联网中唯一标识一台主机的逻辑地址。
+第二章 数据的表示
+存储容量是指计算机存储设备所能容纳的二进制信息总量，其基本单位是字节。
+二进制是指以0和1两个数码表示数值、逢二进一的计数方法。
+总线是指连接计算机各功能部件、用于传送数据和控制信号的一组公共信号线。
+""",
+    "C语言程序设计": """第一章 基础语法
+标识符是指由字母、数字和下划线组成、且不能以数字开头、用来命名变量和函数的符号。
+变量是指在程序运行过程中其值可以改变的量，使用之前必须先定义其数据类型。
+表达式是指由运算符和操作数组成、具有确定值和类型的式子。
+数据类型是指一组数据的取值范围以及允许在其上进行的操作的总称。
+第二章 构造类型
+数组是指一组类型相同、在内存中连续存放、通过下标访问的数据集合。
+指针是指存放变量地址的变量，通过指针可以间接访问它所指向的内存单元。
+字符串是指以字符数组形式存储、以空字符结尾的一串字符。
+函数是指完成特定功能、可以被反复调用的程序模块。
+第三章 流程控制
+循环结构是指在给定条件成立时反复执行某段程序的流程控制结构。
+""",
+    "大学英语（一）": """Unit 1 Grammar
+一般现在时是指表示经常性、习惯性动作或客观真理的时态，第三人称单数动词需要加-s或-es。
+现在完成时是指表示过去发生但对现在仍有影响的动作或状态的时态，常与since和for连用。
+被动语态是指主语是动作承受者时使用的语态，其基本结构为be加过去分词。
+不定冠词是指a和an，用于泛指某一类人或事物的单数名词之前，其选择取决于后接单词开头的音素。
+可数名词是指可以用数目计算、具有单数和复数形式的名词。
+不可数名词是指不能直接用数目计算、一般没有复数形式的名词。
+词性是指单词在句子中充当的成分类别，如名词、动词、形容词和副词。
+Unit 2 Vocabulary
+搭配是指某些词习惯上固定组合使用的语言现象，如look forward to后接动名词。
+""",
+    "思想道德与法治": """第一章 宪法与法治
+宪法是指规定国家根本制度和根本任务、具有最高法律效力的国家根本法。
+依法治国是指广大人民群众在党的领导下，依照宪法和法律规定管理国家事务、经济文化事业和社会事务的基本方略。
+人民代表大会制度是指我国的根本政治制度，人民通过选举代表组成各级人民代表大会行使国家权力。
+社会主义核心价值观是指富强民主文明和谐、自由平等公正法治、爱国敬业诚信友善三个层面的价值追求。
+公民基本权利是指宪法赋予公民的、国家必须保障其实现的各种权利。
+第二章 道德与法律
+公民基本义务是指宪法规定的公民必须履行的责任，如维护国家统一、依法纳税、依法服兵役。
+社会主义道德是指以集体主义为原则、以为人民服务为核心的社会道德体系。
+""",
+}
 
 
 def Q(t, stem, answer, options=None, analysis="", score=5, difficulty="中等", knowledge=""):
@@ -247,10 +299,15 @@ def run():
          DEMO_USER["college"], DEMO_USER["major"], DEMO_USER["class_name"], DEMO_USER["phone"]),
     )
 
+    school_id = conn.execute(
+        "INSERT INTO schools(name, city) VALUES(?,?)", SCHOOL
+    ).lastrowid
+
     course_ids = {}
-    for name, code, teacher, credit in COURSES:
+    for name, code, teacher, credit, textbook, term in COURSES:
         cur = conn.execute(
-            "INSERT INTO courses(name,code,teacher,credit) VALUES(?,?,?,?)", (name, code, teacher, credit)
+            "INSERT INTO courses(name,code,teacher,credit,school_id,textbook,term) VALUES(?,?,?,?,?,?,?)",
+            (name, code, teacher, credit, school_id, textbook, term),
         )
         course_ids[name] = cur.lastrowid
 
@@ -265,10 +322,10 @@ def run():
         qids = []
         for q in paper["questions"]:
             cur = conn.execute(
-                "INSERT INTO questions(bank_id,course_id,type,stem,options,answer,analysis,score,difficulty,knowledge) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO questions(bank_id,course_id,type,stem,options,answer,analysis,score,difficulty,knowledge,source) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (bank_id, cid, q["type"], q["stem"], json.dumps(q["options"], ensure_ascii=False),
-                 q["answer"], q["analysis"], q["score"], q["difficulty"], q["knowledge"]),
+                 q["answer"], q["analysis"], q["score"], q["difficulty"], q["knowledge"], "builtin"),
             )
             qids.append((cur.lastrowid, q["score"]))
             total += q["score"]
@@ -285,6 +342,42 @@ def run():
                 "INSERT INTO paper_questions(paper_id,question_id,seq,score) VALUES(?,?,?,?)",
                 (pid, qid, seq, score),
             )
+
+    # 讲义资料 → 知识点 → 自动出题 → 关联已有试题
+    for name, cid in course_ids.items():
+        text = MATERIAL_TEXTS.get(name, "")
+        if not text:
+            continue
+        filename = f"{name}_第一讲_课程讲义.txt"
+        path = os.path.join(MATERIAL_DIR, filename)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        mid = conn.execute(
+            "INSERT INTO materials(user_id,school_id,course_id,filename,stored_name,file_path,file_type,"
+            "size_bytes,chars,status) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (1, school_id, cid, filename, filename, path, "txt",
+             len(text.encode("utf-8")), len(text), "parsed"),
+        ).lastrowid
+        kp_n, q_n = build_course_knowledge(conn, cid, mid, text)
+        conn.execute("UPDATE materials SET knowledge_count=?, question_count=? WHERE id=?",
+                     (kp_n, q_n, mid))
+
+        kps = {r["name"]: r["id"] for r in conn.execute(
+            "SELECT id, name FROM knowledge_points WHERE course_id = ?", (cid,))}
+        rows = conn.execute(
+            "SELECT id, knowledge FROM questions WHERE course_id = ? AND knowledge IS NOT NULL "
+            "AND knowledge <> ''", (cid,)).fetchall()
+        for r in rows:
+            kid = kps.get(r["knowledge"])
+            if not kid:
+                kid = conn.execute(
+                    "INSERT INTO knowledge_points(course_id,chapter,name,summary,definition,importance,"
+                    "source_material_id) VALUES(?,?,?,?,?,?,?)",
+                    (cid, "课程考点", r["knowledge"], f"{r['knowledge']}是本课程考试要求的核心考点。",
+                     f"{r['knowledge']}是本课程的重要考点，需要掌握其概念与典型应用。", 3, mid),
+                ).lastrowid
+                kps[r["knowledge"]] = kid
+            conn.execute("UPDATE questions SET knowledge_id = ? WHERE id = ?", (kid, r["id"]))
 
     conn.commit()
     conn.close()

@@ -6,9 +6,10 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 EXPORT_DIR = os.path.join(DATA_DIR, "exports")
+MATERIAL_DIR = os.path.join(DATA_DIR, "materials")
 DB_PATH = os.path.join(DATA_DIR, "exam.db")
 
-for _d in (DATA_DIR, UPLOAD_DIR, EXPORT_DIR):
+for _d in (DATA_DIR, UPLOAD_DIR, EXPORT_DIR, MATERIAL_DIR):
     os.makedirs(_d, exist_ok=True)
 
 SCHEMA = """
@@ -140,7 +141,110 @@ CREATE TABLE IF NOT EXISTS knowledge_notes(
     content TEXT,
     created_at TEXT DEFAULT (datetime('now','localtime'))
 );
+
+CREATE TABLE IF NOT EXISTS schools(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    city TEXT,
+    created_at TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS materials(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    school_id INTEGER,
+    course_id INTEGER,
+    import_id INTEGER,
+    filename TEXT,
+    stored_name TEXT,
+    file_path TEXT,
+    file_type TEXT,
+    size_bytes INTEGER,
+    chars INTEGER DEFAULT 0,
+    knowledge_count INTEGER DEFAULT 0,
+    question_count INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'pending',
+    message TEXT,
+    created_at TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_points(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id INTEGER,
+    chapter TEXT,
+    name TEXT,
+    summary TEXT,
+    definition TEXT,
+    importance INTEGER DEFAULT 2,
+    source_material_id INTEGER,
+    created_at TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS user_kp_stats(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    kp_id INTEGER NOT NULL,
+    attempts INTEGER DEFAULT 0,
+    correct INTEGER DEFAULT 0,
+    mastery REAL DEFAULT 0,
+    updated_at TEXT,
+    UNIQUE(user_id, kp_id)
+);
+
+CREATE TABLE IF NOT EXISTS study_plans(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    course_id INTEGER,
+    exam_date TEXT,
+    days INTEGER,
+    daily_minutes INTEGER DEFAULT 60,
+    status TEXT DEFAULT 'active',
+    created_at TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS plan_tasks(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_id INTEGER NOT NULL,
+    day_index INTEGER,
+    kind TEXT,
+    title TEXT,
+    detail TEXT,
+    kp_id INTEGER,
+    question_count INTEGER DEFAULT 0,
+    done INTEGER DEFAULT 0,
+    done_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS user_question_stats(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    question_id INTEGER NOT NULL,
+    attempts INTEGER DEFAULT 0,
+    correct INTEGER DEFAULT 0,
+    wrong INTEGER DEFAULT 0,
+    mastered INTEGER DEFAULT 0,
+    last_at TEXT,
+    UNIQUE(user_id, question_id)
+);
 """
+
+
+def _ensure_column(conn, table, column, ddl):
+    cols = [row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
+
+
+def _migrate(conn):
+    """为旧库补齐本校化复习所需的字段，保证已有数据不丢。"""
+    _ensure_column(conn, "courses", "school_id", "school_id INTEGER")
+    _ensure_column(conn, "courses", "textbook", "textbook TEXT")
+    _ensure_column(conn, "courses", "term", "term TEXT")
+    _ensure_column(conn, "questions", "knowledge_id", "knowledge_id INTEGER")
+    _ensure_column(conn, "questions", "source", "source TEXT DEFAULT 'import'")
+    _ensure_column(conn, "questions", "material_id", "material_id INTEGER")
+    _ensure_column(conn, "papers", "kind", "kind TEXT DEFAULT 'exam'")
+    _ensure_column(conn, "attempts", "plan_task_id", "plan_task_id INTEGER")
 
 
 def get_conn():
@@ -154,6 +258,7 @@ def get_conn():
 def init_db():
     conn = get_conn()
     conn.executescript(SCHEMA)
+    _migrate(conn)
     conn.commit()
     conn.close()
     from . import seed

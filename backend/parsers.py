@@ -477,3 +477,90 @@ def estimate_pages(path: str, ext: str):
     except Exception:
         return None
     return None
+
+
+# ------------------------------------------------------------------ 课件原文抽取
+def _decorate(slides):
+    """给 PPT 每页加页码标记，便于知识点按章节归位。"""
+    out = []
+    for i, chunk in enumerate(slides, start=1):
+        out.append(f"【第{i}页】")
+        out.extend(chunk)
+    return out
+
+
+def extract_text(path: str, ext: str) -> str:
+    """把课件/教材抽取为纯文本，供知识点抽取与出题使用。"""
+    ext = (ext or "").lower().lstrip(".")
+    with open(path, "rb") as f:
+        data = f.read()
+
+    if ext in ("txt", "md", "text"):
+        for enc in ("utf-8-sig", "utf-8", "gb18030"):
+            try:
+                return data.decode(enc)
+            except UnicodeDecodeError:
+                continue
+        return data.decode("utf-8", "ignore")
+
+    if ext == "docx":
+        doc = Document(io.BytesIO(data))
+        lines = [p.text for p in doc.paragraphs]
+        for table in doc.tables:
+            for row in table.rows:
+                cells = [c.text.strip() for c in row.cells]
+                if any(cells):
+                    lines.append(" ".join(cells))
+        return "\n".join(lines)
+
+    if ext == "pptx":
+        prs = Presentation(io.BytesIO(data))
+        slides = []
+        for slide in prs.slides:
+            buf = []
+            for shape in slide.shapes:
+                if shape.has_text_frame:
+                    for para in shape.text_frame.paragraphs:
+                        line = "".join(run.text for run in para.runs).strip()
+                        if line:
+                            buf.append(line)
+                if getattr(shape, "has_table", False):
+                    for row in shape.table.rows:
+                        cells = [c.text.strip() for c in row.cells]
+                        if any(cells):
+                            buf.append(" ".join(cells))
+            slides.append(buf)
+        return "\n".join(_decorate(slides))
+
+    if ext == "pdf":
+        reader = PdfReader(io.BytesIO(data))
+        pages = []
+        for i, page in enumerate(reader.pages, start=1):
+            pages.append(f"【第{i}页】")
+            pages.append(page.extract_text() or "")
+        return "\n".join(pages)
+
+    if ext in ("xlsx", "xlsm"):
+        wb = load_workbook(io.BytesIO(data), data_only=True)
+        lines = []
+        for ws in wb.worksheets:
+            lines.append(f"【{ws.title}】")
+            for row in ws.iter_rows(values_only=True):
+                cells = [str(c).strip() for c in row if c is not None and str(c).strip()]
+                if cells:
+                    lines.append(" ".join(cells))
+        return "\n".join(lines)
+
+    if ext == "csv":
+        return parse_csv_text(data)
+
+    raise ValueError(f"暂不支持 .{ext} 格式的课件解析")
+
+
+def parse_csv_text(data: bytes) -> str:
+    for enc in ("utf-8-sig", "utf-8", "gb18030"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", "ignore")

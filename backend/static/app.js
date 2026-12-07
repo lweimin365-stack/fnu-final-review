@@ -20,6 +20,10 @@ function esc(str) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+function sortOpts(opts) {
+  return (opts || []).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)));
+}
+
 function toast(msg, type = "") {
   const el = document.createElement("div");
   el.className = "toast " + type;
@@ -120,7 +124,7 @@ async function enterApp() {
   $("#top-user").textContent = `${state.user.name} · ${state.user.student_no}`;
   $("#top-avatar").textContent = (state.user.name || "学")[0];
   await loadCourses();
-  navigate("hall");
+  navigate("home");
 }
 
 async function loadCourses() {
@@ -133,17 +137,419 @@ $$(".nav-item").forEach((btn) => {
 });
 
 function setActiveNav(page) {
-  $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+  const map = { course: "courses", records: "hall" };
+  const target = map[page] || page;
+  $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === target));
 }
 
-function navigate(page) {
+function navigate(page, param) {
   state.page = page;
   setActiveNav(page);
-  if (page === "hall") renderHall();
+  if (page === "home") renderHome();
+  else if (page === "courses") renderCourses();
+  else if (page === "course") renderCourseDetail(param);
+  else if (page === "plan") renderPlan();
+  else if (page === "mistakes") renderMistakes(param || 0);
+  else if (page === "hall") renderHall();
   else if (page === "records") renderRecords();
   else if (page === "import") renderImport();
   else if (page === "generate") renderGenerate();
   else if (page === "profile") renderProfile();
+}
+
+/* ------------------------------------------------------------------ 今日复习 */
+async function renderHome() {
+  const main = $("#main");
+  main.innerHTML = `<div class="empty"><span class="big">⏳</span>正在加载今日任务…</div>`;
+  let data;
+  try { data = await api("/api/home"); } catch (err) {
+    main.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    return;
+  }
+  const plan = data.plan;
+  const tasks = data.today_tasks.map((t) => `
+    <div class="task-item ${t.done ? "done" : ""}">
+      <button class="task-check" data-task="${t.id}">${t.done ? "✓" : ""}</button>
+      <div style="flex:1;min-width:0">
+        <div class="task-title">${esc(t.title)}</div>
+        <div class="hint">${esc(t.detail || "")}</div>
+      </div>
+      ${t.kind === "practice" ? `<button class="btn btn-sm" data-practice-kp="${t.kp_id}" data-course="${plan.course_id}" data-count="${t.question_count || 10}">开始练习</button>` : ""}
+      ${t.kind === "mock" ? `<button class="btn btn-sm" id="go-mock">去模拟考</button>` : ""}
+      ${t.kind === "review" ? `<button class="btn btn-sm btn-ghost" id="go-mistakes">打开错题本</button>` : ""}
+    </div>`).join("");
+
+  const courseCards = data.courses.map((c) => `
+    <div class="course-card" data-course="${c.id}">
+      <div class="row">
+        <span class="tag">${esc(c.code || "")}</span>
+        <span class="hint">${c.kp_count} 个知识点</span>
+      </div>
+      <h4>${esc(c.name)}</h4>
+      <div class="desc">${esc(c.textbook || "暂无教材信息")}</div>
+      <div class="progress ${c.mastery < 60 ? "low" : ""}"><i style="width:${Math.min(100, c.mastery)}%"></i></div>
+      <div class="row" style="margin-top:8px">
+        <span class="hint">掌握度 ${c.mastery}% · 已练 ${c.practiced_count}/${c.kp_count}</span>
+        <span class="hint">${c.material_count} 份资料</span>
+      </div>
+    </div>`).join("");
+
+  main.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h2>${esc((data.school && data.school.name) || "本校")} · 今日复习</h2>
+        <p>${plan ? `${esc(plan.course)} 复习计划第 ${plan.today_index}/${plan.days} 天，距考试还有 ${Math.max(0, plan.days - plan.today_index)} 天` : "还没有进行中的计划，先到课程里生成一份复习计划"}</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" id="refresh-home">刷新</button>
+        <button class="btn btn-sm" id="go-courses">选择课程</button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><div class="label">在学课程</div><div class="value">${data.courses.length}<small>门</small></div><div class="foot">含教材与讲义知识点</div></div>
+      <div class="stat-card"><div class="label">今日任务</div><div class="value">${data.today_tasks.filter((t) => !t.done).length}<small>项待完成</small></div><div class="foot">共 ${data.today_tasks.length} 项</div></div>
+      <div class="stat-card"><div class="label">待攻克错题</div><div class="value">${data.mistake_count}<small>题</small></div><div class="foot">点开错题本逐题攻克</div></div>
+      <div class="stat-card"><div class="label">平均掌握度</div><div class="value">${data.courses.length ? Math.round(data.courses.reduce((s, c) => s + (c.mastery || 0), 0) / data.courses.length) : 0}<small>%</small></div><div class="foot">按知识点练习结果计算</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>今天要做的</h3><span class="sub">${plan ? "按计划自动生成" : "暂无计划"}</span></div>
+      <div class="card-body">
+        ${tasks || `<div class="empty"><span class="big">🗓</span>${plan ? "今天没有安排任务" : "去“我的课程”为某门课生成复习计划"}</div>`}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-head"><h3>我的课程</h3><span class="sub">掌握度来自练习与模拟考</span></div>
+      <div class="card-body"><div class="course-grid">${courseCards}</div></div>
+    </div>`;
+
+  $("#refresh-home").onclick = renderHome;
+  $("#go-courses").onclick = () => navigate("courses");
+  const mock = $("#go-mock"); if (mock) mock.onclick = () => navigate("hall");
+  const mk = $("#go-mistakes"); if (mk) mk.onclick = () => navigate("mistakes");
+  $$("[data-course]", main).forEach((el) => el.onclick = () => navigate("course", Number(el.dataset.course)));
+  $$("[data-task]").forEach((b) => b.onclick = async () => {
+    try { await api(`/api/plan-tasks/${b.dataset.task}/toggle`, { method: "POST" }); renderHome(); }
+    catch (err) { toast(err.message, "err"); }
+  });
+  $$("[data-practice-kp]").forEach((b) => b.onclick = () => startPractice({
+    course_id: Number(b.dataset.course), kp_id: Number(b.dataset.practiceKp), count: Number(b.dataset.count),
+  }));
+}
+
+async function startPractice(body) {
+  try {
+    const data = await api("/api/practice/start", { method: "POST", body });
+    toast(`已生成 ${data.question_count} 道专项练习`, "ok");
+    openAttempt(data.attempt_id);
+  } catch (err) { toast(err.message, "err"); }
+}
+
+/* ------------------------------------------------------------------ 我的课程 */
+async function renderCourses() {
+  const main = $("#main");
+  main.innerHTML = `<div class="empty"><span class="big">⏳</span>正在加载课程…</div>`;
+  let home;
+  try { home = await api("/api/home"); } catch (err) {
+    main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return;
+  }
+  const cards = home.courses.map((c) => `
+    <div class="course-card" data-course="${c.id}">
+      <div class="row"><span class="tag">${esc(c.code || "")}</span><span class="hint">${esc(c.term || "")}</span></div>
+      <h4>${esc(c.name)}</h4>
+      <div class="desc">教材：${esc(c.textbook || "未填写")}　教师：${esc(c.teacher || "—")}</div>
+      <div class="progress ${c.mastery < 60 ? "low" : ""}"><i style="width:${Math.min(100, c.mastery)}%"></i></div>
+      <div class="row" style="margin-top:8px">
+        <span class="hint">知识点 ${c.kp_count} 个 · 掌握度 ${c.mastery}%</span>
+        <span class="hint">${c.material_count} 份资料 / ${c.question_count} 题</span>
+      </div>
+    </div>`).join("");
+  main.innerHTML = `
+    <div class="page-head"><div><h2>我的课程</h2><p>点进课程可上传课件、查看知识点掌握度并生成复习计划</p></div></div>
+    <div class="card"><div class="card-body"><div class="course-grid">${cards}</div></div></div>`;
+  $$("[data-course]", main).forEach((el) => el.onclick = () => navigate("course", Number(el.dataset.course)));
+}
+
+/* ------------------------------------------------------------------ 课程详情 */
+async function renderCourseDetail(courseId) {
+  const main = $("#main");
+  main.innerHTML = `<div class="empty"><span class="big">⏳</span>正在加载课程资料…</div>`;
+  let data;
+  try { data = await api(`/api/courses/${courseId}`); } catch (err) {
+    main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return;
+  }
+  const c = data.course, stats = data.stats;
+  const materials = data.materials.length ? data.materials.map((m) => `
+    <tr>
+      <td><b>${esc(m.filename)}</b><div class="muted">${esc(m.message || "")}</div></td>
+      <td>${esc((m.file_type || "").toUpperCase())}</td>
+      <td>${m.chars || 0} 字</td>
+      <td>${m.knowledge_count || 0} 个知识点 / ${m.question_count || 0} 题</td>
+      <td>${m.status === "parsed" ? `<span class="badge ok">已解析</span>` : `<span class="badge err">解析失败</span>`}</td>
+      <td>${fmtDate(m.created_at)}</td>
+    </tr>`).join("") : `<tr><td colspan="6"><div class="empty">还没有上传资料，上传课件后会自动拆解知识点</div></td></tr>`;
+
+  const chapters = data.chapters.length ? data.chapters.map((ch) => `
+    <div class="chapter">
+      <div class="chapter-head">${esc(ch.chapter)}<span class="hint">${ch.items.length} 个知识点</span></div>
+      ${ch.items.map((kp) => `
+        <div class="kp-row">
+          <div style="flex:1;min-width:0">
+            <div class="kp-name">${esc(kp.name)}<span class="stars">${"★".repeat(kp.importance || 3)}</span></div>
+            <div class="hint">${esc((kp.summary || "").slice(0, 88))}</div>
+          </div>
+          <div class="kp-mastery">
+            ${kp.mastery === null ? `<span class="badge gray">未练习</span>`
+              : `<span class="badge ${kp.mastery >= 80 ? "ok" : kp.mastery >= 50 ? "warn" : "err"}">掌握 ${kp.mastery}%</span>`}
+            <button class="btn btn-sm btn-ghost" data-practice="${kp.id}">练这题点</button>
+          </div>
+        </div>`).join("")}
+    </div>`).join("") : `<div class="empty"><span class="big">🧩</span>暂无知识点，先上传讲义或教材</div>`;
+
+  main.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h2>${esc(c.name)}</h2>
+        <p>${esc(c.textbook || "未填写教材")} · ${esc(c.term || "")} · 教师 ${esc(c.teacher || "—")}</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" id="back-courses">返回课程</button>
+        <button class="btn btn-ghost btn-sm" id="export-outline">导出复习提纲</button>
+        <button class="btn btn-sm" id="practice-course">随机练习</button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><div class="label">知识点</div><div class="value">${stats.kp_total}<small>个</small></div><div class="foot">来自 ${data.materials.length} 份资料</div></div>
+      <div class="stat-card"><div class="label">已练知识点</div><div class="value">${stats.practiced}<small>个</small></div><div class="foot">覆盖 ${stats.kp_total ? Math.round(stats.practiced / stats.kp_total * 100) : 0}%</div></div>
+      <div class="stat-card"><div class="label">平均掌握度</div><div class="value">${stats.mastery}<small>%</small></div><div class="foot">按知识点正确率计算</div></div>
+      <div class="stat-card"><div class="label">课程题库</div><div class="value">${stats.question_count}<small>题</small></div><div class="foot">含自动生成与导入</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h3>上传课件 / 教材</h3><span class="sub">PPT、Word、PDF、TXT</span></div>
+        <div class="card-body">
+          <div class="dropzone" id="mat-dropzone">
+            <div class="big">⬆</div>
+            <div><b>点击选择文件</b>，或拖到这里</div>
+            <p>上传后自动抽取章节与定义句，生成知识点与练习题</p>
+            <input type="file" id="mat-file" class="hidden" accept=".txt,.md,.docx,.pptx,.pdf,.xlsx,.csv" />
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="mat-upload" disabled>上传并解析</button>
+            <span class="hint" id="mat-status"></span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>生成复习计划</h3><span class="sub">按考试日期排到每天</span></div>
+        <div class="card-body">
+          <div class="field"><label>考试日期</label><input type="date" id="plan-date" /></div>
+          <div class="field"><label>每天可复习时长（分钟）</label><input type="number" id="plan-minutes" value="60" min="20" max="300" /></div>
+          <button class="btn" id="plan-create">生成逐日计划</button>
+          <div class="hint" style="margin-top:10px">
+            ${data.plans.length ? `已生成 ${data.plans.length} 份计划，最近一份考试日期 ${esc(data.plans[0].exam_date || "—")}` : "尚未生成计划"}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-head"><h3>课程资料留存</h3><span class="sub">原文件已入库，可追溯</span></div>
+      <div class="card-body" style="padding:0">
+        <table class="table">
+          <thead><tr><th>文件</th><th>类型</th><th>字符数</th><th>解析结果</th><th>状态</th><th>上传时间</th></tr></thead>
+          <tbody>${materials}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-head"><h3>知识点与掌握度</h3><span class="sub">按章节组织</span></div>
+      <div class="card-body">${chapters}</div>
+    </div>`;
+
+  $("#back-courses").onclick = () => navigate("courses");
+  $("#practice-course").onclick = () => startPractice({ course_id: courseId, count: 10 });
+  $("#export-outline").onclick = async () => {
+    try {
+      const d = await api("/api/export/outline", { method: "POST", body: { course_id: courseId } });
+      toast("复习提纲已生成", "ok");
+      window.open(`/api/download/${d.export_id}`, "_blank");
+    } catch (err) { toast(err.message, "err"); }
+  };
+  $$("[data-practice]").forEach((b) => b.onclick = (e) => {
+    e.stopPropagation();
+    startPractice({ course_id: courseId, kp_id: Number(b.dataset.practice), count: 8 });
+  });
+
+  const fileInput = $("#mat-file"), zone = $("#mat-dropzone");
+  let file = null;
+  zone.onclick = () => fileInput.click();
+  fileInput.onchange = () => {
+    file = fileInput.files[0] || null;
+    $("#mat-upload").disabled = !file;
+    $("#mat-status").textContent = file ? `已选择：${file.name}（${fmtSize(file.size)}）` : "";
+  };
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault(); zone.classList.remove("dragover");
+    file = e.dataTransfer.files[0] || null;
+    $("#mat-upload").disabled = !file;
+    $("#mat-status").textContent = file ? `已选择：${file.name}` : "";
+  });
+  $("#mat-upload").onclick = async () => {
+    if (!file) return;
+    const btn = $("#mat-upload");
+    btn.disabled = true; btn.textContent = "解析中…";
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("course_id", String(courseId));
+    try {
+      const d = await api("/api/materials/upload", { method: "POST", body: fd });
+      if (d.ok) toast(`解析完成：${d.knowledge_count} 个知识点、${d.question_count} 道新题`, "ok");
+      else toast(d.error || "未抽取到有效内容", "err");
+      renderCourseDetail(courseId);
+    } catch (err) {
+      toast(err.message, "err");
+      btn.disabled = false; btn.textContent = "上传并解析";
+    }
+  };
+
+  $("#plan-create").onclick = async () => {
+    const exam_date = $("#plan-date").value;
+    if (!exam_date) return toast("请先选择考试日期", "err");
+    try {
+      await api("/api/plan/generate", { method: "POST",
+        body: { course_id: courseId, exam_date, daily_minutes: Number($("#plan-minutes").value || 60) } });
+      toast("复习计划已生成", "ok");
+      navigate("plan");
+    } catch (err) { toast(err.message, "err"); }
+  };
+}
+
+/* ------------------------------------------------------------------ 复习计划 */
+async function renderPlan(planId) {
+  const main = $("#main");
+  main.innerHTML = `<div class="empty"><span class="big">⏳</span>正在加载计划…</div>`;
+  let plans = [];
+  try { plans = await api("/api/plans"); } catch (err) {
+    main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return;
+  }
+  if (!plans.length) {
+    main.innerHTML = `<div class="page-head"><div><h2>复习计划</h2><p>还没有计划。进入课程详情，选择考试日期即可生成逐日计划</p></div>
+      <div class="actions"><button class="btn btn-sm" id="go-c">去选课程</button></div></div>`;
+    $("#go-c").onclick = () => navigate("courses");
+    return;
+  }
+  if (!planId) planId = (plans.find((p) => p.status === "active") || plans[0]).id;
+  let data;
+  try { data = await api(`/api/plans/${planId}`); } catch (err) {
+    main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return;
+  }
+  const plan = data.plan;
+  const tabs = plans.map((p) => `<button class="chip ${p.id === planId ? "on" : ""}" data-plan="${p.id}">${esc(p.course)}${p.status === "active" ? "" : "（已完成）"}</button>`).join("");
+  const days = data.days.map((d) => {
+    const isToday = d.day_index === plan.today_index;
+    const tasks = d.tasks.map((t) => `
+      <div class="task-item ${t.done ? "done" : ""}">
+        <button class="task-check" data-task="${t.id}">${t.done ? "✓" : ""}</button>
+        <div style="flex:1;min-width:0">
+          <div class="task-title">${esc(t.title)}</div>
+          <div class="hint">${esc(t.detail || "")}</div>
+        </div>
+        ${t.kind === "practice" ? `<button class="btn btn-sm" data-practice-kp="${t.kp_id}" data-count="${t.question_count || 10}">练习</button>` : ""}
+      </div>`).join("");
+    return `
+      <div class="day-block ${isToday ? "today" : ""}">
+        <div class="day-head">第 ${d.day_index} 天 ${isToday ? `<span class="badge ok">今天</span>` : ""}
+          <span class="hint">${d.day_index === plan.days ? "考前最后一天" : ""}</span></div>
+        ${tasks}
+      </div>`;
+  }).join("");
+
+  main.innerHTML = `
+    <div class="page-head">
+      <div><h2>复习计划</h2><p>${esc(plan.course)} · 考试日期 ${esc(plan.exam_date)} · 共 ${plan.days} 天 · 每天 ${plan.daily_minutes} 分钟</p></div>
+      <div class="actions"><button class="btn btn-ghost btn-sm" id="plan-refresh">刷新</button></div>
+    </div>
+    <div class="row" style="margin-bottom:14px;flex-wrap:wrap;gap:8px">${tabs}</div>
+    <div class="card"><div class="card-body">${days}</div></div>`;
+
+  $("#plan-refresh").onclick = () => renderPlan(planId);
+  $$("[data-plan]").forEach((b) => b.onclick = () => renderPlan(Number(b.dataset.plan)));
+  $$("[data-task]").forEach((b) => b.onclick = async () => {
+    try { await api(`/api/plan-tasks/${b.dataset.task}/toggle`, { method: "POST" }); renderPlan(planId); }
+    catch (err) { toast(err.message, "err"); }
+  });
+  $$("[data-practice-kp]").forEach((b) => b.onclick = () => startPractice({
+    course_id: plan.course_id, kp_id: Number(b.dataset.practiceKp), count: Number(b.dataset.count) || 10,
+  }));
+}
+
+/* ------------------------------------------------------------------ 错题本 */
+async function renderMistakes(courseId) {
+  const main = $("#main");
+  main.innerHTML = `<div class="empty"><span class="big">⏳</span>正在加载错题…</div>`;
+  let rows = [], courses = [];
+  try {
+    [rows, courses] = await Promise.all([
+      api(`/api/mistakes${courseId ? "?course_id=" + courseId : ""}`),
+      api("/api/courses"),
+    ]);
+  } catch (err) { main.innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+
+  const pending = rows.filter((r) => !r.mastered).length;
+  const chips = `<button class="chip ${courseId ? "" : "on"}" data-mcourse="0">全部课程</button>` +
+    courses.map((c) => `<button class="chip ${Number(courseId) === c.id ? "on" : ""}" data-mcourse="${c.id}">${esc(c.name)}</button>`).join("");
+
+  const items = rows.map((r) => {
+    const opts = sortOpts(r.options).map((o) => {
+      const right = (r.answer || "").includes(o.key);
+      return `<div class="${right ? "hit" : ""}">${esc(o.key)}. ${esc(o.text)}${right ? "　✓正确答案" : ""}</div>`;
+    }).join("");
+    const ans = r.type === "judge" ? (r.answer === "T" ? "正确" : "错误") : r.answer;
+    return `
+      <div class="q-review ${r.mastered ? "correct" : "wrong"}">
+        <div class="head">
+          <span class="no">${r.mastered ? "✓" : "✗"}</span>
+          <div>${esc(r.stem)}<span class="q-type-tag">${TYPE_LABEL[r.type] || r.type} · 错 ${r.wrong} 次</span></div>
+        </div>
+        ${opts ? `<div class="opts">${opts}</div>` : ""}
+        <div class="answer-line"><span class="right">正确答案：${esc(ans)}</span><span class="hint">${esc(r.course || "")} · ${esc(r.knowledge || "未标注知识点")}</span></div>
+        ${r.analysis ? `<div class="analysis">解析：${esc(r.analysis)}</div>` : ""}
+        <div class="row" style="margin-top:8px;justify-content:flex-end">
+          <button class="btn btn-sm btn-ghost" data-master="${r.question_id}">${r.mastered ? "标记为未掌握" : "我已掌握"}</button>
+        </div>
+      </div>`;
+  }).join("") || `<div class="empty"><span class="big">🎉</span>这个范围还没有错题</div>`;
+
+  main.innerHTML = `
+    <div class="page-head">
+      <div><h2>错题本</h2><p>共 ${rows.length} 题错题，其中 ${pending} 题待攻克；连续答对后系统也会自动提升掌握度</p></div>
+      <div class="actions">
+        <button class="btn btn-sm" id="export-mistakes">导出错题本</button>
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:14px;flex-wrap:wrap;gap:8px">${chips}</div>
+    <div class="card"><div class="card-body" style="padding-top:6px">${items}</div></div>`;
+
+  $$("[data-mcourse]").forEach((b) => b.onclick = () => renderMistakes(Number(b.dataset.mcourse)));
+  $$("[data-master]").forEach((b) => b.onclick = async () => {
+    try { await api(`/api/mistakes/${b.dataset.master}/master`, { method: "POST" }); renderMistakes(courseId); }
+    catch (err) { toast(err.message, "err"); }
+  });
+  $("#export-mistakes").onclick = async () => {
+    try {
+      const d = await api(`/api/export/mistakes${courseId ? "?course_id=" + courseId : ""}`, { method: "POST" });
+      toast("错题本已生成", "ok");
+      window.open(`/api/download/${d.export_id}`, "_blank");
+    } catch (err) { toast(err.message, "err"); }
+  };
 }
 
 /* ------------------------------------------------------------------ 考试大厅 */
@@ -191,12 +597,13 @@ async function renderHall() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <h2>考试大厅</h2>
-        <p>选择一套试卷开始模拟考试，交卷后立即出分并可查看逐题解析</p>
+        <h2>题库与考试</h2>
+        <p>整套模拟考按真实时长计时，交卷即出分；成绩与解析长期留存</p>
       </div>
       <div class="actions">
+        <button class="btn btn-ghost btn-sm" id="go-records">我的成绩</button>
         <button class="btn btn-ghost btn-sm" id="refresh-hall">刷新</button>
-        <button class="btn btn-sm" id="go-import">导入我的题库</button>
+        <button class="btn btn-sm" id="go-import">导入题库</button>
       </div>
     </div>
 
@@ -235,6 +642,7 @@ async function renderHall() {
 
   $("#refresh-hall").onclick = renderHall;
   $("#go-import").onclick = () => navigate("import");
+  $("#go-records").onclick = () => navigate("records");
   $$("[data-start]").forEach((b) => b.onclick = () => startExam(Number(b.dataset.start)));
   $$("[data-resume]").forEach((b) => b.onclick = () => openAttempt(Number(b.dataset.resume)));
   $$("[data-result]").forEach((b) => b.onclick = () => showResult(Number(b.dataset.result)));
@@ -308,7 +716,7 @@ function renderExamQuestion() {
   let body = "";
 
   if (q.type === "single" || q.type === "multiple") {
-    body = (q.options || []).map((o) => {
+    body = sortOpts(q.options).map((o) => {
       const picked = q.type === "single" ? given === o.key : given.includes(o.key);
       return `<div class="opt ${picked ? "sel" : ""}" data-key="${esc(o.key)}">
         <span class="k">${esc(o.key)}</span><span>${esc(o.text)}</span></div>`;
@@ -467,7 +875,7 @@ async function showResult(attemptId) {
     let optsHtml = "";
     if (q.options && q.options.length) {
       const mine = (q.user_answer || "").split("");
-      optsHtml = `<div class="opts">${q.options.map((o) => {
+      optsHtml = `<div class="opts">${sortOpts(q.options).map((o) => {
         const isRight = q.answer.includes(o.key);
         const isMine = mine.includes(o.key);
         const cls = isRight ? "hit" : (isMine ? "miss" : "");
@@ -860,7 +1268,19 @@ async function renderGenerate() {
             </div>
           </div>
           <div class="hint" style="margin-top:18px;background:#f7f9fc;border-radius:10px;padding:14px">
-            所有生成的文件都会记录在下方“生成记录”中，可重复下载；导入的题库原文件同样长期留存于数据库与本地存储目录。
+            所有生成的文件都会记录在下方“生成记录”中，可重复下载；导入的题库与课件原文件同样长期留存于数据库与本地存储目录。
+          </div>
+          <div style="margin-top:16px;border-top:1px dashed var(--line);padding-top:14px">
+            <div style="font-size:14px;font-weight:600;color:var(--navy);margin-bottom:8px">复习资料导出</div>
+            <div class="field" style="margin-bottom:10px">
+              <label>选择课程</label>
+              <select id="exp-course">${courseOptions}</select>
+            </div>
+            <div class="row" style="gap:10px">
+              <button class="btn btn-sm" id="exp-outline">导出复习提纲</button>
+              <button class="btn btn-sm btn-ghost" id="exp-mistakes">导出错题本</button>
+            </div>
+            <div class="hint" style="margin-top:8px">提纲按“章节 → 知识点 → 掌握度”组织；错题本含题干、选项、答案解析与错误次数。</div>
           </div>
         </div>
       </div>
@@ -936,6 +1356,25 @@ async function renderGenerate() {
       const data = await api("/api/generate/stats", { method: "POST" });
       toast("成绩分析表已生成", "ok");
       window.open(`/api/download/${data.export_id}`, "_blank");
+      setTimeout(renderGenerate, 800);
+    } catch (err) { toast(err.message, "err"); }
+  };
+  $("#exp-outline").onclick = async () => {
+    const cid = $("#exp-course").value;
+    if (!cid) return toast("请先选择课程", "err");
+    try {
+      const d = await api("/api/export/outline", { method: "POST", body: { course_id: Number(cid) } });
+      toast("复习提纲已生成", "ok");
+      window.open(`/api/download/${d.export_id}`, "_blank");
+      setTimeout(renderGenerate, 800);
+    } catch (err) { toast(err.message, "err"); }
+  };
+  $("#exp-mistakes").onclick = async () => {
+    const cid = $("#exp-course").value;
+    try {
+      const d = await api(`/api/export/mistakes${cid ? "?course_id=" + cid : ""}`, { method: "POST" });
+      toast("错题本已生成", "ok");
+      window.open(`/api/download/${d.export_id}`, "_blank");
       setTimeout(renderGenerate, 800);
     } catch (err) { toast(err.message, "err"); }
   };

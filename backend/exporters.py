@@ -329,3 +329,75 @@ def export_stats_xlsx(out_path, user, rows, type_stats, knowledge_stats):
         ws3.column_dimensions[col].width = width
     wb.save(out_path)
     return out_path
+
+
+def export_outline_docx(out_path, course, chapters, mastery_map=None, stats=None):
+    """复习提纲：章节 → 知识点 → 要点/掌握度。chapters: [{chapter, items:[{name,summary,importance,mastery}]}]"""
+    mastery_map = mastery_map or {}
+    doc = Document()
+    _setup(doc)
+
+    _title(doc, "阜阳师范大学", size=15, space_after=2)
+    _title(doc, f"{course.get('name', '')} 期末复习提纲", size=18, space_after=2)
+    sub = course.get("textbook") or ""
+    _para(doc, f"（{sub}　{course.get('term', '')}）", size=9.5, align="center", space_after=6)
+
+    total_kp = sum(len(c["items"]) for c in chapters)
+    stats = stats or {}
+    head = (
+        f"本提纲由平台按课程讲义自动梳理：共 {len(chapters)} 个章节、{total_kp} 个知识点；"
+        f"已练知识点 {stats.get('practiced', 0)} 个，平均掌握度 {stats.get('mastery', 0):.0f}%。"
+    )
+    _para(doc, head, size=10, space_after=8)
+
+    for idx, ch in enumerate(chapters, start=1):
+        _para(doc, f"{idx}. {ch['chapter']}", size=13, bold=True, font="黑体", space_before=10, space_after=4)
+        for kp in ch["items"]:
+            m = mastery_map.get(kp["name"])
+            m_txt = f"　掌握度 {m:.0f}%" if m is not None else "　未练习"
+            _para(doc, f"【{kp['name']}】{m_txt}", size=10.5, bold=True, space_before=4)
+            if kp.get("summary"):
+                _para(doc, f"要点：{kp['summary']}", size=10, indent=2)
+            stars = "★" * int(kp.get("importance") or 3)
+            _para(doc, f"重要程度：{stars}", size=9, indent=2)
+
+    _para(doc, "", size=6)
+    _para(doc, f"生成时间：{datetime.now():%Y-%m-%d %H:%M}    阜阳师范大学期末考试平台", size=8, align="right")
+    doc.save(out_path)
+    return out_path
+
+
+def export_mistakes_docx(out_path, user, items, scope_title="全部课程"):
+    """错题本：题干、选项、你的答案、正确答案、解析、知识点、错次。"""
+    doc = Document()
+    _setup(doc)
+
+    _title(doc, f"{user.get('name', '同学')} 的错题本", size=18, space_after=2)
+    _para(doc, f"（{scope_title}　共 {len(items)} 题　导出时间 {datetime.now():%Y-%m-%d %H:%M}）",
+          size=9.5, align="center", space_after=8)
+
+    if not items:
+        _para(doc, "暂无错题，继续保持。", size=11, align="center")
+        doc.save(out_path)
+        return out_path
+
+    for i, it in enumerate(items, start=1):
+        tag = "已掌握" if it.get("mastered") else "待攻克"
+        _para(doc, f"{i}. [{TYPE_LABEL.get(it['type'], it['type'])}]（{tag}　错 {it.get('wrong_count', 1)} 次）",
+              size=10.5, bold=True, font="黑体", space_before=8)
+        _para(doc, it["stem"], size=10.5, indent=2)
+        for opt in it.get("options") or []:
+            mark = "  ←你的选择" if opt["key"] in (it.get("my_answer") or "") else ""
+            _para(doc, f"{opt['key']}. {opt['text']}{mark}", size=10, indent=3)
+        _para(doc, f"正确答案：{it['answer']}", size=10, indent=2)
+        if it.get("my_answer"):
+            _para(doc, f"你的答案：{it['my_answer']}", size=10, indent=2)
+        if it.get("analysis"):
+            _para(doc, f"解析：{it['analysis']}", size=9.5, indent=2)
+        if it.get("knowledge"):
+            _para(doc, f"知识点：{it['knowledge']}", size=9, indent=2)
+
+    _para(doc, "", size=6)
+    _para(doc, "阜阳师范大学期末考试平台 · 本校化 AI 复习", size=8, align="right")
+    doc.save(out_path)
+    return out_path

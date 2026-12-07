@@ -12,10 +12,10 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import exporters, parsers
+from . import exporters, parsers, planner, knowledge
 from .auth import create_session, drop_session, make_password, user_by_token, verify_password
 from .database import (
-    DB_PATH, EXPORT_DIR, UPLOAD_DIR, execute, get_conn, init_db, query_all, query_one,
+    DB_PATH, EXPORT_DIR, MATERIAL_DIR, UPLOAD_DIR, execute, get_conn, init_db, query_all, query_one,
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -352,6 +352,12 @@ def _submit(attempt, paper):
         "score=?, auto_score=?, time_used=? WHERE id=?",
         (round(total, 2), round(total, 2), max(0, used), attempt["id"]),
     )
+    conn = get_conn()
+    try:
+        planner.update_mastery(conn, attempt["user_id"], attempt["id"])
+        conn.commit()
+    finally:
+        conn.close()
     return round(total, 2)
 
 
@@ -783,6 +789,350 @@ def download_export(export_id: int, user=Depends(current_user)):
     if not row or not os.path.exists(row["file_path"]):
         raise HTTPException(status_code=404, detail="文件不存在或已过期")
     return FileResponse(row["file_path"], filename=row["filename"])
+
+
+# ------------------------------------------------------------------ 本校化复习
+def _mastery_map(user_id, course_id=None):
+    sql = ("SELECT k.name, s.mastery, s.attempts, s.correct FROM user_kp_stats s "
+           "JOIN knowledge_points k ON k.id = s.kp_id WHERE s.user_id = ?")
+    args = [user_id]
+    if course_id:
+        sql += " AND k.course_id = ?"
+        args.append(course_id)
+    out = {}
+    for r in query_all(sql, tuple(args)):
+        out[r["name"]] = r
+    return out
+
+
+@app.get("/api/schools")
+def schools(user=Depends(current_user)):
+    return query_all("SELECT * FROM schools ORDER BY id")
+
+
+@app.get("/api/home")
+def home(user=Depends(current_user)):
+    """首页聚合：学校、今日任务、课程掌握度、错题数。"""
+    school = query_one("SELECT * FROM schools ORDER BY id LIMIT 1")
+    plan = query_one(
+        "SELECT p.*, c.name AS course FROM study_plans p LEFT JOIN courses c ON c.id = p.course_id "
+        "WHERE p.user_id = ? AND p.status = 'active' ORDER BY p.id DESC LIMIT 1", (user["id"],))
+    today = []
+    if plan:
+        day = planner.today_index(plan)
+        plan["today_index"] = day
+        today = [
+            dict(r, done=bool(r["done"]))
+            for r in query_all(
+                "SELECT * FROM plan_tasks WHERE plan_id = ? AND day_index = ? ORDER BY id",
+                (plan["id"], day))
+        ]
+    courses_rows = query_all(
+        "SELECT c.*, "
+        "(SELECT COUNT(*) FROM knowledge_points k WHERE k.course_id = c.id) AS kp_count, "
+        "(SELECT COUNT(*) FROM materials m WHERE m.course_id = c.id) AS material_count, "
+        "(SELECT COUNT(*) FROM user_kp_stats s JOIN knowledge_points k ON k.id = s.kp_id "
+        " WHERE k.course_id = c.id AND s.user_id = ?) AS practiced_count, "
+        "(SELECT ROUND(AVG(s.mastery), 1) FROM user_kp_stats s JOIN knowledge_points k ON k.id = s.kp_id "
+        " WHERE k.course_id = c.id AND s.user_id = ?) AS mastery "
+        "FROM courses c ORDER BY c.id", (user["id"], user["id"]))
+    for c in courses_rows:
+        c["mastery"] = c["mastery"] or 0
+    mistakes = query_one(
+        "SELECT COUNT(*) AS c FROM user_question_stats WHERE user_id = ? AND wrong > 0 AND mastered = 0",
+        (user["id"],))["c"]
+    return {
+        "school": school,
+        "plan": plan,
+        "today_tasks": today,
+        "courses": courses_rows,
+        "mistake_count": mistakes,
+    }
+
+
+@app.get("/api/courses/{course_id}")
+def course_detail(course_id: int, user=Depends(current_user)):
+    course = query_one("SELECT * FROM courses WHERE id = ?", (course_id,))
+    if not course:
+        raise HTTPException(status_code=404, detail="课程不存在")
+    materials = query_all(
+        "SELECT id, filename, file_type, chars, knowledge_count, question_count, created_at, status "
+        "FROM materials WHERE course_id = ? ORDER BY id DESC", (course_id,))
+    mastery = _mastery_map(user["id"], course_id)
+    kps = query_all(
+        "SELECT * FROM knowledge_points WHERE course_id = ? ORDER BY chapter, importance DESC, id",
+        (course_id,))
+    chapters, order = [], []
+    for kp in kps:
+        st = mastery.get(kp["name"])
+        item = {
+            "id": kp["id"], "name": kp["name"], "summary": kp["summary"],
+            "importance": kp["importance"], "chapter": kp["chapter"],
+            "mastery": st["mastery"] if st else None,
+            "attempts": st["attempts"] if st else 0,
+        }
+        if kp["chapter"] not in order:
+            order.append(kp["chapter"])
+            chapters.append({"chapter": kp["chapter"], "items": []})
+        chapters[order.index(kp["chapter"])]["items"].append(item)
+    practiced = [v for v in mastery.values()]
+    stats = {
+        "kp_total": len(kps),
+        "practiced": len(practiced),
+        "mastery": round(sum(v["mastery"] for v in practiced) / len(practiced), 1) if practiced else 0,
+        "question_count": query_one("SELECT COUNT(*) AS c FROM questions WHERE course_id = ?", (course_id,))["c"],
+    }
+    return {"course": course, "materials": materials, "chapters": chapters, "stats": stats,
+            "plans": query_all("SELECT * FROM study_plans WHERE user_id = ? AND course_id = ? "
+                               "ORDER BY id DESC", (user["id"], course_id))}
+
+
+@app.post("/api/materials/upload")
+async def upload_material(course_id: int = Form(...), file: UploadFile = File(...),
+                          user=Depends(current_user)):
+    """上传教材/PPT/讲义/真题原文，抽取知识点并自动出题。"""
+    if not query_one("SELECT id FROM courses WHERE id = ?", (course_id,)):
+        raise HTTPException(status_code=404, detail="课程不存在")
+    filename = file.filename or "未命名文件"
+    ext = _safe_ext(filename)
+    if ext not in ("txt", "md", "docx", "pptx", "pdf", "xlsx", "csv"):
+        raise HTTPException(status_code=400, detail="仅支持 txt / md / docx / pptx / pdf / xlsx / csv")
+    raw = await file.read()
+    if len(raw) > MAX_UPLOAD:
+        raise HTTPException(status_code=400, detail="文件不能超过 30MB")
+    if not raw:
+        raise HTTPException(status_code=400, detail="文件为空")
+
+    digest = hashlib.sha256(raw).hexdigest()
+    stored = f"{digest[:16]}_{uuid.uuid4().hex[:6]}.{ext}"
+    path = os.path.join(MATERIAL_DIR, stored)
+    with open(path, "wb") as f:
+        f.write(raw)
+
+    try:
+        text = parsers.extract_text(path, ext)
+    except Exception as exc:
+        text = ""
+        err = str(exc)
+    else:
+        err = ""
+    if not text.strip():
+        status = "failed"
+    else:
+        status = "parsed"
+
+    mid = execute(
+        "INSERT INTO materials(user_id,course_id,filename,stored_name,file_path,file_type,size_bytes,"
+        "chars,status,message) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        (user["id"], course_id, filename, stored, path, ext, len(raw), len(text), status, err),
+    )
+    kp_n = q_n = 0
+    if status == "parsed":
+        conn = get_conn()
+        try:
+            kp_n, q_n = knowledge.build_course_knowledge(conn, course_id, mid, text)
+            conn.commit()
+        finally:
+            conn.close()
+        execute("UPDATE materials SET knowledge_count = ?, question_count = ? WHERE id = ?",
+                (kp_n, q_n, mid))
+    return {
+        "ok": status == "parsed", "material_id": mid, "status": status,
+        "chars": len(text), "knowledge_count": kp_n, "question_count": q_n, "error": err,
+    }
+
+
+@app.get("/api/materials")
+def material_list(user=Depends(current_user)):
+    return query_all(
+        "SELECT m.*, c.name AS course FROM materials m LEFT JOIN courses c ON c.id = m.course_id "
+        "WHERE m.user_id = ? ORDER BY m.id DESC", (user["id"],))
+
+
+@app.delete("/api/materials/{material_id}")
+def delete_material(material_id: int, user=Depends(current_user)):
+    row = query_one("SELECT * FROM materials WHERE id = ? AND user_id = ?", (material_id, user["id"]))
+    if not row:
+        raise HTTPException(status_code=404, detail="资料不存在")
+    execute("DELETE FROM materials WHERE id = ?", (material_id,))
+    return {"ok": True}
+
+
+@app.post("/api/plan/generate")
+def make_plan(data: dict, user=Depends(current_user)):
+    course_id = int(data.get("course_id") or 0)
+    exam_date = (data.get("exam_date") or "").strip()
+    minutes = int(data.get("daily_minutes") or 60)
+    if not query_one("SELECT id FROM courses WHERE id = ?", (course_id,)):
+        raise HTTPException(status_code=404, detail="课程不存在")
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", exam_date):
+        raise HTTPException(status_code=400, detail="考试日期格式应为 2026-12-25")
+    conn = get_conn()
+    try:
+        execute("UPDATE study_plans SET status='archived' WHERE user_id = ? AND course_id = ? "
+                "AND status='active'", (user["id"], course_id))
+        plan_id = planner.generate_plan(conn, user["id"], course_id, exam_date, minutes)
+        conn.commit()
+    finally:
+        conn.close()
+    if not plan_id:
+        raise HTTPException(status_code=400, detail="该课程还没有知识点，请先上传讲义或教材")
+    return {"ok": True, "plan_id": plan_id}
+
+
+@app.get("/api/plans")
+def plan_list(user=Depends(current_user)):
+    rows = query_all(
+        "SELECT p.*, c.name AS course FROM study_plans p LEFT JOIN courses c ON c.id = p.course_id "
+        "WHERE p.user_id = ? ORDER BY p.id DESC", (user["id"],))
+    for r in rows:
+        r["today_index"] = planner.today_index(r)
+        r["done_count"] = query_one("SELECT COUNT(*) AS c FROM plan_tasks WHERE plan_id = ? AND done = 1",
+                                    (r["id"],))["c"]
+        r["task_count"] = query_one("SELECT COUNT(*) AS c FROM plan_tasks WHERE plan_id = ?",
+                                    (r["id"],))["c"]
+    return rows
+
+
+@app.get("/api/plans/{plan_id}")
+def plan_detail(plan_id: int, user=Depends(current_user)):
+    plan = query_one(
+        "SELECT p.*, c.name AS course FROM study_plans p LEFT JOIN courses c ON c.id = p.course_id "
+        "WHERE p.id = ? AND p.user_id = ?", (plan_id, user["id"]))
+    if not plan:
+        raise HTTPException(status_code=404, detail="计划不存在")
+    plan["today_index"] = planner.today_index(plan)
+    tasks = query_all("SELECT * FROM plan_tasks WHERE plan_id = ? ORDER BY day_index, id", (plan_id,))
+    days, order = [], []
+    for t in tasks:
+        if t["day_index"] not in order:
+            order.append(t["day_index"])
+            days.append({"day_index": t["day_index"], "tasks": []})
+        days[order.index(t["day_index"])]["tasks"].append(t)
+    return {"plan": plan, "days": days}
+
+
+@app.post("/api/plan-tasks/{task_id}/toggle")
+def toggle_task(task_id: int, user=Depends(current_user)):
+    row = query_one(
+        "SELECT t.* FROM plan_tasks t JOIN study_plans p ON p.id = t.plan_id "
+        "WHERE t.id = ? AND p.user_id = ?", (task_id, user["id"]))
+    if not row:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    execute("UPDATE plan_tasks SET done = ? WHERE id = ?", (0 if row["done"] else 1, task_id))
+    return {"ok": True, "done": not row["done"]}
+
+
+@app.post("/api/practice/start")
+def start_practice(data: dict, user=Depends(current_user)):
+    """按课程或单个知识点即时组一套专项练习，复用考试机制。"""
+    course_id = int(data.get("course_id") or 0)
+    kp_id = int(data.get("kp_id") or 0) or None
+    count = max(3, min(int(data.get("count") or 10), 40))
+    kp = None
+    if kp_id:
+        kp = query_one("SELECT * FROM knowledge_points WHERE id = ?", (kp_id,))
+        if not kp:
+            raise HTTPException(status_code=404, detail="知识点不存在")
+        course_id = kp["course_id"]
+
+    sql = "SELECT * FROM questions WHERE course_id = ?"
+    args = [course_id]
+    if kp_id:
+        sql += " AND knowledge_id = ?"
+        args.append(kp_id)
+    sql += " ORDER BY RANDOM() LIMIT ?"
+    args.append(count)
+    qs = query_all(sql, tuple(args))
+    if not qs:
+        raise HTTPException(status_code=400, detail="该范围下还没有题目")
+
+    title = f"专项练习 · {kp['name']}" if kp else "随机组卷练习"
+    total = sum(float(q["score"]) for q in qs)
+    paper_id = execute(
+        "INSERT INTO papers(course_id,title,description,duration_min,total_score,pass_score,status,kind) "
+        "VALUES(?,?,?,?,?,?,?,?)",
+        (course_id, title, "系统按知识点自动组卷", max(10, len(qs) * 2), total, 0, "hidden", "practice"),
+    )
+    for seq, q in enumerate(qs, start=1):
+        execute("INSERT INTO paper_questions(paper_id,question_id,seq,score) VALUES(?,?,?,?)",
+                (paper_id, q["id"], seq, q["score"]))
+    attempt_id = execute(
+        "INSERT INTO attempts(user_id,paper_id,status,started_at) VALUES(?,?,?,datetime('now','localtime'))",
+        (user["id"], paper_id, "ongoing"),
+    )
+    return {"ok": True, "paper_id": paper_id, "attempt_id": attempt_id, "question_count": len(qs)}
+
+
+@app.get("/api/mistakes")
+def mistakes(course_id: int = 0, user=Depends(current_user)):
+    sql = ("SELECT s.question_id, s.attempts, s.correct, s.wrong, s.mastered, s.last_at, "
+           "q.type, q.stem, q.options, q.answer, q.analysis, q.course_id, q.knowledge, "
+           "c.name AS course FROM user_question_stats s "
+           "JOIN questions q ON q.id = s.question_id LEFT JOIN courses c ON c.id = q.course_id "
+           "WHERE s.user_id = ? AND s.wrong > 0")
+    args = [user["id"]]
+    if course_id:
+        sql += " AND q.course_id = ?"
+        args.append(course_id)
+    sql += " ORDER BY s.mastered, s.last_at DESC"
+    rows = query_all(sql, tuple(args))
+    for r in rows:
+        r["options"] = json.loads(r["options"]) if r["options"] else []
+    return rows
+
+
+@app.post("/api/mistakes/{question_id}/master")
+def master_mistake(question_id: int, user=Depends(current_user)):
+    row = query_one("SELECT * FROM user_question_stats WHERE user_id = ? AND question_id = ?",
+                    (user["id"], question_id))
+    if not row:
+        raise HTTPException(status_code=404, detail="记录不存在")
+    execute("UPDATE user_question_stats SET mastered = ? WHERE user_id = ? AND question_id = ?",
+            (0 if row["mastered"] else 1, user["id"], question_id))
+    return {"ok": True, "mastered": not row["mastered"]}
+
+
+@app.post("/api/export/outline")
+def export_outline(data: dict, user=Depends(current_user)):
+    course_id = int(data.get("course_id") or 0)
+    course = query_one("SELECT * FROM courses WHERE id = ?", (course_id,))
+    if not course:
+        raise HTTPException(status_code=404, detail="课程不存在")
+    detail = course_detail(course_id, user)
+    if not detail["chapters"]:
+        raise HTTPException(status_code=400, detail="该课程还没有知识点，请先上传资料")
+    mastery = {k: v["mastery"] for k, v in _mastery_map(user["id"], course_id).items()}
+    filename = f"{user['name']}_{course['name']}_复习提纲_{datetime.now():%Y%m%d_%H%M%S}.docx"
+    out_path = os.path.join(EXPORT_DIR, filename)
+    exporters.export_outline_docx(out_path, course, detail["chapters"], mastery, detail["stats"])
+    export_id = execute(
+        "INSERT INTO exports(user_id,kind,filename,file_path) VALUES(?,?,?,?)",
+        (user["id"], "复习提纲", filename, out_path))
+    return {"ok": True, "export_id": export_id, "filename": filename}
+
+
+@app.post("/api/export/mistakes")
+def export_mistakes(course_id: int = 0, user=Depends(current_user)):
+    items = mistakes(course_id, user)
+    scope = "全部课程"
+    if course_id:
+        c = query_one("SELECT name FROM courses WHERE id = ?", (course_id,))
+        scope = c["name"] if c else scope
+    for it in items:
+        it["wrong_count"] = it["wrong"]
+        last = query_one(
+            "SELECT user_answer FROM attempt_answers aa JOIN attempts a ON a.id = aa.attempt_id "
+            "WHERE a.user_id = ? AND aa.question_id = ? ORDER BY aa.id DESC LIMIT 1",
+            (user["id"], it["question_id"]))
+        it["my_answer"] = last["user_answer"] if last else ""
+    filename = f"{user['name']}_错题本_{datetime.now():%Y%m%d_%H%M%S}.docx"
+    out_path = os.path.join(EXPORT_DIR, filename)
+    exporters.export_mistakes_docx(out_path, user, items, scope)
+    export_id = execute(
+        "INSERT INTO exports(user_id,kind,filename,file_path) VALUES(?,?,?,?)",
+        (user["id"], "错题本", filename, out_path))
+    return {"ok": True, "export_id": export_id, "filename": filename}
 
 
 # ------------------------------------------------------------------ 静态页面

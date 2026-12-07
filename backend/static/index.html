@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>阜阳师范大学学生期末考试平台</title>
+<title>阜阳师范大学 · 本校化 AI 期末复习</title>
 <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -21,20 +21,20 @@
       </div>
     </div>
     <div class="login-hero">
-      <h1>学生期末<span>考试平台</span></h1>
-      <p>在线组卷、限时答题、自动判分，题库文件可一键导入并长期留存，复习报告与试卷随时导出。</p>
+      <h1>本校化 AI <span>期末复习</span></h1>
+      <p>上传教材、课件、讲义和历年真题，平台自动拆解知识点、生成专属题库，并按你的考试日期排出逐日复习计划。</p>
       <ul class="login-points">
-        <li><i>✓</i>四门公共课与专业课示例试卷，开箱即可模拟考试</li>
-        <li><i>✓</i>支持 Word / PPT / Excel / PDF / TXT 题库导入</li>
-        <li><i>✓</i>交卷即出分，逐题解析与知识点掌握度分析</li>
+        <li><i>✓</i>课件 PPT / Word / PDF 一键解析，提炼章节知识点</li>
+        <li><i>✓</i>按知识点自动出题，练习即更新掌握度与错题本</li>
+        <li><i>✓</i>一键导出复习提纲、模拟卷与错题本（Word）</li>
       </ul>
     </div>
-    <div class="login-foot">© 2026 阜阳师范大学 · 学生期末考试平台（教学演示版）</div>
+    <div class="login-foot">© 2026 阜阳师范大学 · 学生期末复习平台（教学演示版）</div>
   </div>
 
   <div class="login-panel">
     <div class="auth-card">
-      <h2 id="auth-title">登录考试平台</h2>
+      <h2 id="auth-title">登录复习平台</h2>
       <p class="tip" id="auth-tip">使用学号和密码登录，继续你的期末复习</p>
 
       <form id="login-form">
@@ -80,7 +80,7 @@
 
       <div class="demo-hint">
         演示账号：<b>2021115071</b> 　密码：<b>123456</b><br />
-        首次启动会自动生成四门课程的示例试卷与题库。
+        首次启动自动生成四门课程的讲义、知识点、题库与模拟卷。
       </div>
     </div>
   </div>
@@ -92,7 +92,7 @@
     <div class="logo">
       <div class="crest">FNU</div>
       阜阳师范大学
-      <small>学生期末考试平台</small>
+      <small>本校化 AI 期末复习</small>
     </div>
     <div class="topbar-right">
       <span id="top-user"></span>
@@ -103,12 +103,15 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <button class="nav-item active" data-page="hall"><span class="ico">🎓</span><span>考试大厅</span></button>
-      <button class="nav-item" data-page="records"><span class="ico">📊</span><span>我的成绩</span></button>
-      <button class="nav-item" data-page="import"><span class="ico">📥</span><span>题库导入</span></button>
-      <button class="nav-item" data-page="generate"><span class="ico">✨</span><span>智能生成</span></button>
+      <button class="nav-item active" data-page="home"><span class="ico">🏠</span><span>今日复习</span></button>
+      <button class="nav-item" data-page="courses"><span class="ico">📚</span><span>我的课程</span></button>
+      <button class="nav-item" data-page="plan"><span class="ico">🗓</span><span>复习计划</span></button>
+      <button class="nav-item" data-page="mistakes"><span class="ico">🩹</span><span>错题本</span></button>
+      <button class="nav-item" data-page="hall"><span class="ico">🎓</span><span>题库与考试</span></button>
+      <button class="nav-item" data-page="import"><span class="ico">📥</span><span>资料导入</span></button>
+      <button class="nav-item" data-page="generate"><span class="ico">✨</span><span>生成与导出</span></button>
       <button class="nav-item" data-page="profile"><span class="ico">👤</span><span>个人中心</span></button>
-      <div class="sidebar-foot">题库与导入文件<br />均留存于本地数据库</div>
+      <div class="sidebar-foot">资料原文、知识点与<br />复习记录均留存本地库</div>
     </aside>
     <main class="main" id="main"></main>
   </div>
